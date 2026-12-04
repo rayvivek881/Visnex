@@ -15,7 +15,7 @@ from app.utilities.constants import (
   GRID_ROWS,
   PANEL_KEYS,
 )
-from app.utilities.enums import MessageRole, TurnStatus
+from app.utilities.enums import MessageRole, ScreenType, TurnStatus
 from app.utilities.layout import build_layout
 from app.utilities.structures import ContextWindow, Panel, TurnPlan
 
@@ -173,9 +173,21 @@ class GeminiService:
 
     panels: List[Panel] = []
     limit = min(ChatConfig.MAX_PANELS, len(PANEL_KEYS))
-    allowed = planned.panels[-limit:] if len(planned.panels) > limit else planned.panels
+    recognised = []
+    unknown = []
 
-    for index, planned_panel in enumerate(allowed):
+    for planned_panel in planned.panels:
+      try:
+        recognised.append((ScreenType(planned_panel.screen_type), planned_panel))
+      except ValueError:
+        unknown.append(planned_panel.screen_type)
+
+    if unknown:
+      logger.warning("Gemini asked for unknown screens: %s", ", ".join(unknown))
+
+    allowed = recognised[-limit:] if len(recognised) > limit else recognised
+
+    for index, (screen_type, planned_panel) in enumerate(allowed):
       variants = planned_panel.variants or []
       active = planned_panel.active_variant or None
       if active and active not in variants:
@@ -184,7 +196,7 @@ class GeminiService:
       panels.append(
         Panel(
           panel_key=PANEL_KEYS[index],
-          screen_type=planned_panel.screen_type,
+          screen_type=screen_type,
           title=planned_panel.title,
           subtitle=planned_panel.subtitle or None,
           params=GeminiService._parse_params(planned_panel.params_json),

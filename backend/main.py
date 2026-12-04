@@ -3,9 +3,10 @@ import logging
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app.core.config import AppConfig
+from app.core.config import AppConfig, AuthConfig
 from app.databases.db_connection import init_models
 from app.routes.auth import router as auth_router
 from app.routes.chat import router as chat_router
@@ -17,6 +18,8 @@ logger = logging.getLogger(AppConfig.APP_NAME)
 
 app = FastAPI(title=AppConfig.APP_NAME, debug=AppConfig.DEBUG)
 
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
 app.add_middleware(
   CORSMiddleware,
   allow_origins=AppConfig.CORS_ORIGINS,
@@ -24,6 +27,33 @@ app.add_middleware(
   allow_methods=["*"],
   allow_headers=["*"],
 )
+
+
+DEFAULT_SECRET = "change-me-in-production"
+
+
+def _refuse_unsafe_production() -> None:
+  """
+  Stop the app from serving production traffic with a guessable session key.
+
+  Without this the app would start happily on the built in development key,
+  and anyone who knows it could mint a token for any account. Failing loudly
+  at boot is far cheaper than discovering that later.
+
+  Raises:
+    RuntimeError: When running in production without a real session key.
+
+  Returns:
+    None
+  """
+  if AppConfig.APP_ENV.lower() not in ("production", "staging"):
+    return
+
+  if not AuthConfig.SECRET_KEY or AuthConfig.SECRET_KEY == DEFAULT_SECRET:
+    raise RuntimeError(
+      "AUTH_SECRET_KEY is unset or still the development default. "
+      "Set a real one before serving production traffic."
+    )
 
 
 @app.on_event("startup")
@@ -35,6 +65,7 @@ def on_startup() -> None:
     None
   """
   try:
+    _refuse_unsafe_production()
     init_models()
   except Exception as error:
     logger.error("Database initialisation failed: %s", error)

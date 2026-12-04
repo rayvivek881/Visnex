@@ -454,3 +454,143 @@ def huffman_tree(symbols: List[str], weights: List[float]) -> dict:
     "merges": merges,
     "average_length": float(average),
   }
+
+
+def topological_steps(
+  edges: List[Tuple[str, str]], nodes: List[str]
+) -> dict:
+  """
+  Order a directed graph with Kahn's algorithm, one removal at a time.
+
+  Every vertex with nothing pointing at it is ready to go next, so the
+  algorithm repeatedly takes one, records it, and decrements the in-degree of
+  everything it pointed to. Whatever is left when nothing is ready sits on a
+  cycle, which is how this also answers whether the graph is acyclic at all.
+
+  Args:
+    edges (List[Tuple[str, str]]): The directed edges, source first.
+    nodes (List[str]): Vertices to include even when no edge mentions them.
+
+  Returns:
+    dict: The order, each removal as a frame, and any cycle that blocked it.
+  """
+  adjacency: Dict[str, List[str]] = {}
+  indegree: Dict[str, int] = {}
+
+  for name in nodes or []:
+    marker = str(name).strip()
+    if marker:
+      adjacency.setdefault(marker, [])
+      indegree.setdefault(marker, 0)
+
+  for source, target in edges:
+    source, target = str(source).strip(), str(target).strip()
+    if not source or not target:
+      raise InvalidInputError("Every edge needs a source and a target")
+
+    adjacency.setdefault(source, [])
+    adjacency.setdefault(target, [])
+    indegree.setdefault(source, 0)
+    indegree.setdefault(target, 0)
+
+    adjacency[source].append(target)
+    indegree[target] += 1
+
+  if not adjacency:
+    raise InvalidInputError("At least one edge or node is required")
+
+  if len(adjacency) > MAX_VALUES:
+    raise InvalidInputError(f"At most {MAX_VALUES} vertices are supported")
+
+  remaining = dict(indegree)
+  ready = sorted(name for name, count in remaining.items() if count == 0)
+  order: List[str] = []
+  frames = []
+
+  frames.append(
+    {
+      "removed": None,
+      "order": [],
+      "ready": list(ready),
+      "indegree": dict(remaining),
+      "relaxed": [],
+      "note": f"{len(ready)} vertex with nothing pointing at it"
+      if len(ready) == 1
+      else f"{len(ready)} vertices with nothing pointing at them",
+    }
+  )
+
+  while ready:
+    current = ready.pop(0)
+    order.append(current)
+    relaxed = []
+
+    for target in sorted(adjacency[current]):
+      remaining[target] -= 1
+      relaxed.append(target)
+      if remaining[target] == 0:
+        ready.append(target)
+
+    ready.sort()
+
+    frames.append(
+      {
+        "removed": current,
+        "order": list(order),
+        "ready": list(ready),
+        "indegree": dict(remaining),
+        "relaxed": relaxed,
+        "note": f"take {current}, freeing {', '.join(relaxed)}"
+        if relaxed
+        else f"take {current}, it pointed at nothing",
+      }
+    )
+
+  cycle = sorted(name for name in adjacency if name not in set(order))
+
+  return {
+    "nodes": sorted(adjacency),
+    "edges": [
+      {"source": source, "target": target}
+      for source in sorted(adjacency)
+      for target in sorted(adjacency[source])
+    ],
+    "order": order,
+    "frames": frames,
+    "indegree": dict(indegree),
+    "acyclic": not cycle,
+    "cycle": cycle,
+    "levels": _depth_levels(adjacency, indegree),
+  }
+
+
+def _depth_levels(
+  adjacency: Dict[str, List[str]], indegree: Dict[str, int]
+) -> Dict[str, int]:
+  """
+  Give every vertex the length of the longest path that reaches it.
+
+  Drawing a DAG in these layers puts every edge pointing the same way down
+  the page, which is what makes the ordering readable.
+
+  Args:
+    adjacency (Dict[str, List[str]]): Outgoing edges per vertex.
+    indegree (Dict[str, int]): How many edges point at each vertex.
+
+  Returns:
+    Dict[str, int]: The layer each vertex belongs in.
+  """
+  level = {name: 0 for name in adjacency}
+  remaining = dict(indegree)
+  ready = sorted(name for name, count in remaining.items() if count == 0)
+
+  while ready:
+    current = ready.pop(0)
+    for target in adjacency[current]:
+      level[target] = max(level[target], level[current] + 1)
+      remaining[target] -= 1
+      if remaining[target] == 0:
+        ready.append(target)
+    ready.sort()
+
+  return level

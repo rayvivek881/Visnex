@@ -1,11 +1,17 @@
-from app.core.exceptions import AuthenticationError, ConflictError
+from datetime import datetime
+
+from app.core.exceptions import AuthenticationError, ConflictError, InvalidInputError
 from app.core.security import (
-  create_token,
+  REFRESH,
+  create_access_token,
+  create_refresh_token,
   hash_password,
   normalise_email,
+  read_token,
   verify_password,
 )
 from app.databases.db_connection import get_session
+from app.models.sessions import Session
 from app.models.users import User
 from app.utilities.common import new_uuid
 from app.utilities.structures import AuthResponse, UserProfile
@@ -34,9 +40,41 @@ class AuthService:
     )
 
   @staticmethod
+  def _issue(user: User) -> AuthResponse:
+    """
+    Issue a fresh pair of tokens and record the session behind the refresh one.
+
+    Args:
+      user (User): The account signing in.
+
+    Returns:
+      AuthResponse: The tokens and the profile.
+    """
+    token_id = new_uuid()
+    refresh_token, expires = create_refresh_token(user.user_uuid, token_id)
+
+    with get_session() as session:
+      session.add(
+        Session(
+          token_id=token_id,
+          user_uuid=user.user_uuid,
+          expires_at=expires.replace(tzinfo=None),
+        )
+      )
+      session.commit()
+
+    return AuthResponse(
+      token=create_access_token(user.user_uuid),
+      refresh_token=refresh_token,
+      user=AuthService._profile(user),
+    )
+
+  @staticmethod
   def signup(email: str, password: str, display_name: str = None) -> AuthResponse:
     """
     Create an account and sign the new user in.
+
+    There is no email verification. An address that nobody has used is enough.
 
     Args:
       email (str): The address to register.
@@ -44,7 +82,7 @@ class AuthService:
       display_name (str): An optional name to show.
 
     Returns:
-      AuthResponse: The new profile and a session token.
+      AuthResponse: The tokens and the new profile.
     """
     address = normalise_email(email)
     password_hash = hash_password(password)
@@ -67,10 +105,11 @@ class AuthService:
       session.add(user)
       session.commit()
       session.refresh(user)
+      detached = AuthService._profile(user)
 
-      return AuthResponse(
-        token=create_token(user.user_uuid), user=AuthService._profile(user)
-      )
+    with get_session() as session:
+      stored = session.query(User).filter(User.user_uuid == detached.user_uuid).first()
+      return AuthService._issue(stored)
 
   @staticmethod
   def login(email: str, password: str) -> AuthResponse:
@@ -85,7 +124,7 @@ class AuthService:
       password (str): The password to check.
 
     Returns:
-      AuthResponse: The profile and a session token.
+      AuthResponse: The tokens and the profile.
     """
     address = normalise_email(email)
 
@@ -99,9 +138,101 @@ class AuthService:
       if user is None or not verify_password(password, user.password_hash):
         raise AuthenticationError("Email or password is incorrect")
 
-      return AuthResponse(
-        token=create_token(user.user_uuid), user=AuthService._profile(user)
+      return AuthService._issue(user)
+
+  @staticmethod
+  def refresh(refresh_token: str) -> AuthResponse:
+    """
+    Trade a refresh token for a new pair, retiring the one that was used.
+
+    Rotating on every use means a stolen refresh token stops working as soon
+    as the real user's browser refreshes with it.
+
+    Args:
+      refresh_token (str): The refresh token being presented.
+
+    Returns:
+      AuthResponse: A fresh pair of tokens and the profile.
+    """
+    claims = read_token(refresh_token, REFRESH)
+    token_id = claims.get("jti")
+
+    with get_session() as session:
+      record = (
+        session.query(Session).filter(Session.token_id == token_id).first()
       )
+
+      if record is None or record.revoked_at is not None:
+        raise AuthenticationError("Your session is no longer valid")
+      if record.expires_at < datetime.utcnow():
+        raise AuthenticationError("Your session has expired")
+
+      record.revoked_at = datetime.utcnow()
+      session.commit()
+
+      user = (
+        session.query(User)
+        .filter(User.user_uuid == claims["sub"], User.deleted_at.is_(None))
+        .first()
+      )
+
+      if user is None:
+        raise AuthenticationError("Your account is no longer available")
+
+      return AuthService._issue(user)
+
+  @staticmethod
+  def logout(refresh_token: str) -> bool:
+    """
+    Retire a refresh token so it cannot buy any more access tokens.
+
+    The access token already issued stays valid until it expires, which is
+    minutes rather than days, so nothing further is needed to end a session.
+
+    Args:
+      refresh_token (str): The refresh token to retire.
+
+    Returns:
+      bool: True when a live session was found and retired.
+    """
+    try:
+      claims = read_token(refresh_token, REFRESH)
+    except AuthenticationError:
+      return False
+
+    with get_session() as session:
+      record = (
+        session.query(Session)
+        .filter(Session.token_id == claims.get("jti"), Session.revoked_at.is_(None))
+        .first()
+      )
+
+      if record is None:
+        return False
+
+      record.revoked_at = datetime.utcnow()
+      session.commit()
+      return True
+
+  @staticmethod
+  def logout_everywhere(user_uuid: str) -> int:
+    """
+    Retire every live session a user has.
+
+    Args:
+      user_uuid (str): The user signing out everywhere.
+
+    Returns:
+      int: How many sessions were retired.
+    """
+    with get_session() as session:
+      count = (
+        session.query(Session)
+        .filter(Session.user_uuid == user_uuid, Session.revoked_at.is_(None))
+        .update({Session.revoked_at: datetime.utcnow()}, synchronize_session=False)
+      )
+      session.commit()
+      return int(count)
 
   @staticmethod
   def profile(user_uuid: str) -> UserProfile:

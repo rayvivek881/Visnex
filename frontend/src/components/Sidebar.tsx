@@ -70,7 +70,7 @@ export default function Sidebar({
           <div className="truncate font-mono text-[9.5px] text-tertiary">{user?.plan} plan</div>
         </div>
         <button
-          onClick={logout}
+          onClick={() => void logout()}
           aria-label="Sign out"
           title="Sign out"
           className="flex h-6 w-6 items-center justify-center rounded-lg text-tertiary transition-colors hover:bg-hover hover:text-primary"

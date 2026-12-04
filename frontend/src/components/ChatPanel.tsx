@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { ChatMessage } from '@/types/api'
+import { useAuth } from '@/auth/AuthProvider'
 import Composer from './Composer'
-import { SidebarIcon } from './Icons'
+import { LogoutIcon, SidebarIcon } from './Icons'
 import MessageBubble from './MessageBubble'
 import Suggestions from './Suggestions'
 import ThinkingIndicator from './ThinkingIndicator'
@@ -33,6 +34,7 @@ export default function ChatPanel({
   sidebarCollapsed,
   onExpandSidebar,
 }: ChatPanelProps) {
+  const { logout } = useAuth()
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -53,9 +55,17 @@ export default function ChatPanel({
             <SidebarIcon />
           </button>
         )}
-        <div className="truncate text-[12.5px] font-medium text-primary">
+        <div className="flex-1 truncate text-[12.5px] font-medium text-primary">
           {title ?? 'New chat'}
         </div>
+        <button
+          onClick={() => void logout()}
+          aria-label="Sign out"
+          title="Sign out"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-tertiary transition-colors hover:bg-hover hover:text-accentText"
+        >
+          <LogoutIcon />
+        </button>
       </header>
 
       <div

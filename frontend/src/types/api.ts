@@ -59,6 +59,7 @@ export interface UserProfile {
 
 export interface AuthResponse {
   token: string
+  refresh_token: string
   user: UserProfile
 }
 
@@ -588,4 +589,578 @@ export interface ConditionalResponse {
   chi_square: number
   degrees_of_freedom: number
   p_value: number
+}
+
+export interface FractalResponse {
+  kind: string
+  center_x: number
+  center_y: number
+  span: number
+  x_min: number
+  x_max: number
+  y_min: number
+  y_max: number
+  resolution: number
+  max_iterations: number
+  parameter_real: number
+  parameter_imaginary: number
+  interior_fraction: number
+  escape: string
+}
+
+export interface BifurcationResponse {
+  kind: string
+  parameter_min: number
+  parameter_max: number
+  value_min: number
+  value_max: number
+  columns: number
+  rows: number
+  transient: number
+  samples: number
+  density: string
+  highlight: number | null
+  orbit: number[]
+}
+
+export interface FixedPoint {
+  x: number
+  y: number
+  kind: string
+  jacobian: number[][]
+}
+
+export interface PhasePortraitResponse {
+  u_expression: string
+  v_expression: string
+  x_min: number
+  x_max: number
+  y_min: number
+  y_max: number
+  arrows: { x: number; y: number; u: number; v: number; magnitude: number }[]
+  max_magnitude: number
+  contour_x: number[]
+  contour_y: number[]
+  u_field: (number | null)[][]
+  v_field: (number | null)[][]
+  fixed_points: FixedPoint[]
+  trajectories: number[][][]
+}
+
+export interface GradientStep {
+  step: number
+  x: number
+  y: number
+  value: number | null
+  gradient_x: number
+  gradient_y: number
+  gradient_norm: number
+}
+
+export interface GradientDescentResponse {
+  expression: string
+  gradient_x: string
+  gradient_y: string
+  learning_rate: number
+  momentum: number
+  steps: number
+  converged: boolean
+  x_min: number
+  x_max: number
+  y_min: number
+  y_max: number
+  surface_x: number[]
+  surface_y: number[]
+  surface: (number | null)[][]
+  surface_min: number
+  surface_max: number
+  path: GradientStep[]
+  final_value: number | null
+}
+
+export interface DecomposeResponse {
+  model: string
+  period: number
+  labels: string[] | null
+  observed: number[]
+  trend: (number | null)[]
+  seasonal: number[]
+  residual: (number | null)[]
+  seasonal_figure: number[]
+  residual_std: number
+  fit_strength: number
+}
+
+export interface AutocorrelationResponse {
+  count: number
+  max_lag: number
+  confidence: number
+  band: number
+  acf: number[]
+  pacf: number[]
+  significant_lags: number[]
+  mean: number
+  std: number
+}
+
+export interface AbTestResponse {
+  label_a: string
+  label_b: string
+  visitors_a: number
+  visitors_b: number
+  conversions_a: number
+  conversions_b: number
+  rate_a: number
+  rate_b: number
+  difference: number
+  relative_lift: number | null
+  pooled_rate: number
+  standard_error: number
+  statistic: number
+  p_value: number
+  confidence: number
+  interval: number[]
+  significant: boolean
+  probability_b_better: number
+  grid: number[]
+  density_a: number[]
+  density_b: number[]
+  interval_a: number[]
+  interval_b: number[]
+}
+
+export interface ClusterPass {
+  step: number
+  centroids: number[][]
+  labels: number[]
+  inertia: number
+}
+
+export interface ClusteringResponse {
+  points: number[][]
+  clusters: number
+  converged: boolean
+  passes: number
+  history: ClusterPass[]
+  centroids: number[][]
+  labels: number[]
+  sizes: number[]
+  inertia: number
+  silhouette: number
+  x_min: number
+  x_max: number
+  y_min: number
+  y_max: number
+}
+
+export interface BivariateNormalResponse {
+  mean_x: number
+  mean_y: number
+  std_x: number
+  std_y: number
+  correlation: number
+  covariance: number[][]
+  angle: number
+  major: number
+  minor: number
+  x_min: number
+  x_max: number
+  y_min: number
+  y_max: number
+  grid_x: number[]
+  grid_y: number[]
+  density: number[][]
+  peak_density: number
+  ellipses: { sigma: number; mass: number; points: number[][] }[]
+  samples: number[][]
+  marginal_x: number[]
+  marginal_y: number[]
+  regression_slope: number
+  conditional: { x: number; mean: number; std: number; density: number[] } | null
+}
+
+export interface BTreeNode {
+  node_id: number
+  keys: number[]
+  children: number[]
+  leaf: boolean
+  depth: number
+  parent_id: number | null
+  slot: number
+}
+
+export interface BTreeResponse {
+  degree: number
+  max_keys: number
+  root_id: number
+  nodes: BTreeNode[]
+  height: number
+  node_count: number
+  key_count: number
+  sorted_keys: number[]
+  balanced: boolean
+  events: { kind: string; key: number; node: number; sibling: number | null }[]
+  search_for: number | null
+  search_path: number[]
+  found: boolean
+}
+
+export interface BloomFilterResponse {
+  bits: number
+  hashes: number
+  items: { item: string; positions: number[]; already_set: number }[]
+  array: number[]
+  filled: number
+  fill_ratio: number
+  item_count: number
+  queries: {
+    item: string
+    positions: number[]
+    probably_present: boolean
+    truly_present: boolean
+    false_positive: boolean
+  }[]
+  false_positives: number
+  predicted_error_rate: number
+  optimal_hashes: number
+  bits_per_item: number
+}
+
+export interface QuadtreeCell {
+  cell_id: number
+  x: number
+  y: number
+  size: number
+  depth: number
+  parent_id: number | null
+  quadrant: number | null
+  indices: number[]
+  leaf: boolean
+  children: number[]
+}
+
+export interface QuadtreeResponse {
+  points: number[][]
+  capacity: number
+  cells: QuadtreeCell[]
+  cell_count: number
+  leaf_count: number
+  depth: number
+  stored: number
+  query: number[] | null
+  visited: number[]
+  matches: number[]
+  bounds: { x: number; y: number; size: number }
+}
+
+export interface SkipListResponse {
+  probability: number
+  max_level: number
+  levels_used: number
+  towers: { key: number; height: number; rank: number }[]
+  lanes: number[][]
+  search_for: number | null
+  search_trace: { level: number; rank: number; key: number; kind: string }[]
+  comparisons: number
+  found: boolean
+  expected_height: number
+}
+
+export interface LruCacheResponse {
+  capacity: number
+  accesses: string[]
+  steps: { step: number; key: string; hit: boolean; evicted: string | null; cache: string[] }[]
+  cache: string[]
+  hits: number
+  misses: number
+  evictions: number
+  hit_rate: number
+}
+
+export interface OpenAddressingResponse {
+  size: number
+  probe: string
+  table: (number | null)[]
+  placements: { key: number; home: number; slot: number | null; trail: number[]; probes: number }[]
+  lookups: { key: number; trail: number[]; probes: number; outcome: string }[]
+  load_factor: number
+  occupied: number
+  average_probes: number
+  worst_probes: number
+  longest_cluster: number
+  clusters: number[]
+}
+
+export interface WaterfallResponse {
+  bars: { label: string; value: number; base: number; top: number; kind: string; running: number }[]
+  start_value: number
+  total: number
+  net_change: number
+  total_increase: number
+  total_decrease: number
+  min: number
+  max: number
+}
+
+export interface ChordArc {
+  source: number
+  target: number
+  start_angle: number
+  end_angle: number
+  value: number
+}
+
+export interface ChordResponse {
+  names: string[]
+  groups: {
+    index: number
+    name: string
+    start_angle: number
+    end_angle: number
+    outgoing: number
+    incoming: number
+    self_flow: number
+  }[]
+  ribbons: {
+    source: number
+    target: number
+    source_arc: ChordArc
+    target_arc: ChordArc
+    forward: number
+    backward: number
+    value: number
+  }[]
+  total: number
+  padding: number
+  balanced: boolean
+}
+
+export interface ParallelCoordinatesResponse {
+  axes: { name: string; min: number; max: number; mean: number; median: number; inverted: boolean }[]
+  records: { label: string | null; values: number[]; scaled: number[]; color_value: number | null }[]
+  color_by: string | null
+  neighbour_correlation: number[]
+  row_count: number
+}
+
+export interface CalendarHeatmapResponse {
+  cells: { date: string; value: number; week: number; weekday: number; bin: number; month: number; day: number }[]
+  weeks: number
+  week_start: string
+  months: { label: string; year: number; week: number }[]
+  breaks: number[]
+  scheme: string
+  start: string
+  end: string
+  total: number
+  best_day: string
+  min: number
+  max: number
+  mean: number
+}
+
+export interface ChoroplethRegion {
+  region: string
+  value: number
+  bin: number
+}
+
+export interface ChoroplethResponse {
+  atlas: string
+  scheme: string
+  regions: ChoroplethRegion[]
+  breaks: number[]
+  bin_counts: number[]
+  min: number
+  max: number
+  mean: number
+  median: number
+  total: number
+  highest: ChoroplethRegion[]
+  lowest: ChoroplethRegion[]
+}
+
+export interface AtlasRegion {
+  key: string
+  name: string
+  d: string
+  aliases?: string[]
+}
+
+export interface Atlas {
+  width: number
+  height: number
+  regions: AtlasRegion[]
+}
+
+export interface TopologicalFrame {
+  removed: string | null
+  order: string[]
+  ready: string[]
+  indegree: Record<string, number>
+  relaxed: string[]
+  note: string
+}
+
+export interface TopologicalResponse {
+  nodes: string[]
+  edges: { source: string; target: string }[]
+  order: string[]
+  frames: TopologicalFrame[]
+  indegree: Record<string, number>
+  acyclic: boolean
+  cycle: string[]
+  levels: Record<string, number>
+}
+
+export interface SurvivalResponse {
+  curves: {
+    name: string
+    points: { time: number; survival: number; at_risk: number; events: number; censored: number; lower: number; upper: number }[]
+    censored: { time: number; survival: number }[]
+    subjects: number
+    events: number
+    median: number | null
+    final_survival: number
+  }[]
+  confidence: number
+  max_time: number
+  subjects: number
+  events: number
+  censored: number
+  log_rank_statistic: number | null
+  log_rank_p_value: number | null
+}
+
+export interface ControlChartResponse {
+  values: number[]
+  labels: string[] | null
+  centre: number
+  upper: number
+  lower: number
+  sigma: number
+  average_moving_range: number
+  moving_range: number[]
+  range_limit: number
+  zones: number[][]
+  violations: { index: number; rule: number; note: string }[]
+  flagged: number[]
+  in_control: boolean
+  target: number | null
+  capability: number | null
+}
+
+export interface DiagnosticsResponse {
+  x: number[]
+  y: number[]
+  fitted: number[]
+  residuals: number[]
+  standardised: number[]
+  leverage: number[]
+  cooks: number[]
+  root_standardised: number[]
+  theoretical_quantiles: number[]
+  sample_quantiles: number[]
+  quantile_order: number[]
+  slope: number
+  intercept: number
+  r_squared: number
+  p_value: number
+  residual_std: number
+  shapiro_p: number | null
+  durbin_watson: number | null
+  influential: number[]
+  high_leverage: number[]
+  cooks_threshold: number
+  leverage_threshold: number
+}
+
+export interface CandlestickResponse {
+  bars: {
+    label: string
+    open: number
+    high: number
+    low: number
+    close: number
+    volume: number | null
+    direction: string
+    change: number
+    change_percent: number
+    range: number
+  }[]
+  averages: { window: number; values: (number | null)[] }[]
+  low: number
+  high: number
+  first_close: number
+  last_close: number
+  total_change: number
+  total_change_percent: number
+  up_bars: number
+  down_bars: number
+  volatility: number
+  max_volume: number | null
+}
+
+export interface FunnelResponse {
+  stages: {
+    label: string
+    count: number
+    from_previous: number
+    from_top: number
+    dropped: number
+    drop_rate: number
+    width: number
+  }[]
+  top: number
+  bottom: number
+  overall_conversion: number
+  total_dropped: number
+  worst_step: string | null
+  worst_drop_rate: number
+}
+
+export interface SunburstResponse {
+  nodes: {
+    node_id: number
+    parent_id: number | null
+    label: string
+    value: number
+    depth: number
+    start_angle: number
+    end_angle: number
+    share: number
+    leaf: boolean
+  }[]
+  total: number
+  depth: number
+  leaves: number
+  rings: number
+}
+
+export interface AvlNode {
+  key: number
+  depth: number
+  parent: number | null
+  side: string
+  height: number
+  balance: number
+}
+
+export interface AvlResponse {
+  keys: number[]
+  frames: {
+    step: number
+    inserted: number
+    nodes: AvlNode[]
+    rotations: { step: number; kind: string; pivot: number; key: number }[]
+    height: number
+    note: string
+  }[]
+  nodes: AvlNode[]
+  height: number
+  node_count: number
+  rotations: { step: number; kind: string; pivot: number; key: number }[]
+  rotation_count: number
+  sorted_keys: number[]
+  balanced: boolean
 }

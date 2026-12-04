@@ -47,7 +47,8 @@ class AppConfig:
 class AuthConfig:
   SECRET_KEY = os.environ.get("AUTH_SECRET_KEY", "change-me-in-production")
   ALGORITHM = os.environ.get("AUTH_ALGORITHM", "HS256")
-  TOKEN_TTL_HOURS = int(os.environ.get("AUTH_TOKEN_TTL_HOURS", 720))
+  ACCESS_TTL_MINUTES = int(os.environ.get("AUTH_ACCESS_TTL_MINUTES", 30))
+  REFRESH_TTL_DAYS = int(os.environ.get("AUTH_REFRESH_TTL_DAYS", 30))
   PBKDF2_ITERATIONS = int(os.environ.get("AUTH_PBKDF2_ITERATIONS", 240000))
   MIN_PASSWORD_LENGTH = int(os.environ.get("AUTH_MIN_PASSWORD_LENGTH", 8))
 
@@ -167,7 +168,13 @@ class EngineConfig:
   MAX_SAMPLE_POINTS = int(os.environ.get("MAX_SAMPLE_POINTS", 8000))
   DEFAULT_SAMPLE_POINTS = int(os.environ.get("DEFAULT_SAMPLE_POINTS", 1200))
   MAX_GRID_POINTS = int(os.environ.get("MAX_GRID_POINTS", 200))
+  MAX_RASTER_POINTS = int(os.environ.get("MAX_RASTER_POINTS", 560))
+  MAX_FRACTAL_ITERATIONS = int(os.environ.get("MAX_FRACTAL_ITERATIONS", 600))
+  MAX_SERIES_LENGTH = int(os.environ.get("MAX_SERIES_LENGTH", 2000))
+  MAX_DATASET_ROWS = int(os.environ.get("MAX_DATASET_ROWS", 4000))
 
 
 class CacheConfig:
   DEFAULT_TTL_MINUTES = int(os.environ.get("CACHE_DEFAULT_TTL_MINUTES", 10))
+  MAX_ENTRIES = int(os.environ.get("CACHE_MAX_ENTRIES", 400))
+  ENABLED = os.environ.get("CACHE_ENABLED", "true").lower() == "true"

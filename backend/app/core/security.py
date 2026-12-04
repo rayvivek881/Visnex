@@ -85,46 +85,87 @@ def verify_password(password: str, stored: str) -> bool:
   return hmac.compare_digest(candidate, expected)
 
 
-def create_token(user_uuid: str) -> str:
+ACCESS = "access"
+REFRESH = "refresh"
+
+
+def create_access_token(user_uuid: str) -> str:
   """
-  Issue a signed token identifying a user.
+  Issue a short lived token that proves who the caller is.
 
   Args:
     user_uuid (str): The user the token belongs to.
 
   Returns:
-    str: The encoded token.
+    str: The encoded access token.
   """
-  expires = datetime.now(timezone.utc) + timedelta(hours=AuthConfig.TOKEN_TTL_HOURS)
-  payload = {"sub": user_uuid, "exp": expires}
+  expires = datetime.now(timezone.utc) + timedelta(
+    minutes=AuthConfig.ACCESS_TTL_MINUTES
+  )
+  payload = {
+    "sub": user_uuid,
+    "type": ACCESS,
+    "exp": expires,
+    "jti": base64.urlsafe_b64encode(os.urandom(9)).decode(),
+  }
 
   return jwt.encode(payload, AuthConfig.SECRET_KEY, algorithm=AuthConfig.ALGORITHM)
 
 
-def read_token(token: str) -> str:
+def create_refresh_token(user_uuid: str, token_id: str) -> tuple:
   """
-  Read the user out of a signed token.
+  Issue a long lived token that can buy new access tokens.
+
+  The token carries an id so the matching row can be revoked, which is what
+  makes signing out mean something rather than just forgetting a string.
+
+  Args:
+    user_uuid (str): The user the token belongs to.
+    token_id (str): The id recorded against this session.
+
+  Returns:
+    tuple: The encoded refresh token and when it expires.
+  """
+  expires = datetime.now(timezone.utc) + timedelta(days=AuthConfig.REFRESH_TTL_DAYS)
+  payload = {"sub": user_uuid, "type": REFRESH, "jti": token_id, "exp": expires}
+
+  return (
+    jwt.encode(payload, AuthConfig.SECRET_KEY, algorithm=AuthConfig.ALGORITHM),
+    expires,
+  )
+
+
+def read_token(token: str, expected: str = ACCESS) -> dict:
+  """
+  Read and check a signed token of the kind that was asked for.
+
+  The kind is checked because a refresh token must not be usable as an access
+  token: it lives far longer, so accepting one in the Authorization header
+  would quietly undo the short access lifetime.
 
   Args:
     token (str): The encoded token.
+    expected (str): Which kind of token this must be.
 
   Returns:
-    str: The user uuid the token identifies.
+    dict: The token's claims.
   """
   try:
     payload = jwt.decode(
       token, AuthConfig.SECRET_KEY, algorithms=[AuthConfig.ALGORITHM]
     )
   except jwt.ExpiredSignatureError:
-    raise AuthenticationError("Your session has expired, please sign in again")
+    raise AuthenticationError("Your session has expired")
   except jwt.InvalidTokenError:
     raise AuthenticationError("Invalid session")
 
-  user_uuid = payload.get("sub")
-  if not user_uuid:
+  if payload.get("type") != expected:
     raise AuthenticationError("Invalid session")
 
-  return user_uuid
+  if not payload.get("sub"):
+    raise AuthenticationError("Invalid session")
+
+  return payload
 
 
 def current_user_uuid(authorization: Optional[str] = Header(default=None)) -> str:
@@ -143,7 +184,7 @@ def current_user_uuid(authorization: Optional[str] = Header(default=None)) -> st
   if not authorization or not authorization.lower().startswith("bearer "):
     raise AuthenticationError("Sign in to continue")
 
-  return read_token(authorization[7:].strip())
+  return read_token(authorization[7:].strip())["sub"]
 
 
 CurrentUser = Depends(current_user_uuid)

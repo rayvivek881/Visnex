@@ -7,15 +7,21 @@ import {
   useMemo,
   useState,
 } from 'react'
-import { get, post, setToken } from '@/api/client'
+import {
+  get,
+  getRefreshToken,
+  onSessionExpired,
+  post,
+  setTokens,
+} from '@/api/client'
 import { AuthResponse, UserProfile } from '@/types/api'
 
 interface AuthValue {
   user: UserProfile | null
   ready: boolean
-  signup: (email: string, password: string) => Promise<void>
+  signup: (email: string, password: string, confirmPassword: string) => Promise<void>
   login: (email: string, password: string) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthValue | null>(null)
@@ -25,6 +31,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
+    onSessionExpired(() => setUser(null))
+  }, [])
+
+  useEffect(() => {
     let active = true
 
     get<UserProfile>('/auth/me')
@@ -32,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active) setUser(profile)
       })
       .catch(() => {
-        setToken(null)
+        setTokens(null, null)
         if (active) setUser(null)
       })
       .finally(() => {
@@ -45,13 +55,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const apply = useCallback((response: AuthResponse) => {
-    setToken(response.token)
+    setTokens(response.token, response.refresh_token)
     setUser(response.user)
   }, [])
 
   const signup = useCallback(
-    async (email: string, password: string) => {
-      apply(await post<AuthResponse>('/auth/signup', { email, password }))
+    async (email: string, password: string, confirmPassword: string) => {
+      apply(
+        await post<AuthResponse>('/auth/signup', {
+          email,
+          password,
+          confirm_password: confirmPassword,
+        }),
+      )
     },
     [apply],
   )
@@ -63,9 +79,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [apply],
   )
 
-  const logout = useCallback(() => {
-    setToken(null)
+  const logout = useCallback(async () => {
+    const refresh = getRefreshToken()
+
+    if (refresh) {
+      try {
+        await post('/auth/logout', { refresh_token: refresh })
+      } catch {
+        setTokens(null, null)
+      }
+    }
+
+    setTokens(null, null)
     setUser(null)
+    window.localStorage.removeItem('visnex.composer.draft')
   }, [])
 
   const value = useMemo(

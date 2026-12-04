@@ -2,11 +2,11 @@ from typing import List
 
 from pydantic import BaseModel
 
-from app.utilities.enums import LayoutKind, ScreenType, TurnStatus
+from app.utilities.enums import LayoutKind, TurnStatus
 
 
 class PlannedPanel(BaseModel):
-  screen_type: ScreenType
+  screen_type: str
   title: str
   subtitle: str
   params_json: str

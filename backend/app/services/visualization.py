@@ -1,12 +1,44 @@
 from app.core.exceptions import InvalidInputError
 from app.engines.dsa.shortest_path import dijkstra
 from app.engines.dsa.trie import build_trie
+from app.engines.dsa.structures import (
+  avl_tree,
+  b_tree,
+  bloom_filter,
+  lru_cache,
+  open_addressing,
+  quadtree,
+  skip_list,
+)
+from app.engines.data.business import candlestick, funnel, sunburst
+from app.engines.stats.diagnostics import (
+  control_chart,
+  kaplan_meier,
+  regression_diagnostics,
+)
+from app.engines.data.layouts import (
+  calendar_heatmap,
+  choropleth,
+  chord_layout,
+  parallel_coordinates,
+  waterfall,
+)
+from app.engines.maths.dynamics import (
+  bifurcation_diagram,
+  escape_fractal,
+  gradient_descent,
+  phase_portrait,
+)
+from app.engines.stats.experiments import ab_test
+from app.engines.stats.multivariate import bivariate_normal, kmeans
+from app.engines.stats.timeseries import autocorrelation, decompose
 from app.engines.maths.function_2d import sample_expression
 from app.engines.dsa.steps import (
   binary_search_steps,
   huffman_tree,
   mst_steps,
   sort_steps,
+  topological_steps,
   traversal_steps,
 )
 from app.engines.maths.calculus import (
@@ -50,6 +82,62 @@ from app.engines.stats.charts import (
 )
 from app.engines.stats.shaded_probability import shaded_normal
 from app.utilities.structures import (
+  AbTestRequest,
+  AbTestResponse,
+  AutocorrelationRequest,
+  AutocorrelationResponse,
+  BTreeRequest,
+  BTreeResponse,
+  BifurcationRequest,
+  BifurcationResponse,
+  BivariateNormalRequest,
+  BivariateNormalResponse,
+  BloomFilterRequest,
+  BloomFilterResponse,
+  CalendarHeatmapRequest,
+  CalendarHeatmapResponse,
+  ChordRequest,
+  ChordResponse,
+  ChoroplethRequest,
+  ChoroplethResponse,
+  ClusteringRequest,
+  ClusteringResponse,
+  DecomposeRequest,
+  DecomposeResponse,
+  FractalRequest,
+  FractalResponse,
+  GradientDescentRequest,
+  GradientDescentResponse,
+  LruCacheRequest,
+  LruCacheResponse,
+  OpenAddressingRequest,
+  OpenAddressingResponse,
+  ParallelCoordinatesRequest,
+  ParallelCoordinatesResponse,
+  PhasePortraitRequest,
+  PhasePortraitResponse,
+  QuadtreeRequest,
+  QuadtreeResponse,
+  SkipListRequest,
+  SkipListResponse,
+  AvlRequest,
+  AvlResponse,
+  CandlestickRequest,
+  CandlestickResponse,
+  ControlChartRequest,
+  ControlChartResponse,
+  DiagnosticsRequest,
+  DiagnosticsResponse,
+  FunnelRequest,
+  FunnelResponse,
+  SunburstRequest,
+  SunburstResponse,
+  SurvivalRequest,
+  SurvivalResponse,
+  TopologicalRequest,
+  TopologicalResponse,
+  WaterfallRequest,
+  WaterfallResponse,
   BayesRequest,
   BayesResponse,
   CentralLimitRequest,
@@ -808,3 +896,515 @@ class VisualizationService:
     result = build_trie(request.words, request.prefix)
 
     return TrieResponse(**result)
+
+  @staticmethod
+  def fractal(request: FractalRequest) -> FractalResponse:
+    """
+    Compute the escape raster of a Mandelbrot or Julia set.
+
+    Args:
+      request (FractalRequest): The viewport and iteration budget.
+
+    Returns:
+      FractalResponse: The packed escape field.
+    """
+    return FractalResponse(
+      **escape_fractal(
+        request.kind,
+        request.center_x,
+        request.center_y,
+        request.span,
+        request.max_iterations,
+        request.resolution,
+        request.parameter_real,
+        request.parameter_imaginary,
+      )
+    )
+
+  @staticmethod
+  def bifurcation(request: BifurcationRequest) -> BifurcationResponse:
+    """
+    Sweep a one dimensional map and return its attractor as a density raster.
+
+    Args:
+      request (BifurcationRequest): The map and the parameter range.
+
+    Returns:
+      BifurcationResponse: The density field and the highlighted orbit.
+    """
+    return BifurcationResponse(
+      **bifurcation_diagram(
+        request.kind,
+        request.parameter_min,
+        request.parameter_max,
+        request.columns,
+        request.rows,
+        request.transient,
+        request.samples,
+        request.highlight,
+      )
+    )
+
+  @staticmethod
+  def phase_portrait(request: PhasePortraitRequest) -> PhasePortraitResponse:
+    """
+    Sample a planar system with its nullclines, fixed points and trajectories.
+
+    Args:
+      request (PhasePortraitRequest): The two derivatives and the viewport.
+
+    Returns:
+      PhasePortraitResponse: The field and everything drawn over it.
+    """
+    return PhasePortraitResponse(
+      **phase_portrait(
+        request.u_expression,
+        request.v_expression,
+        request.x_min,
+        request.x_max,
+        request.y_min,
+        request.y_max,
+        request.density,
+        request.trajectories,
+        request.duration,
+      )
+    )
+
+  @staticmethod
+  def gradient_descent(request: GradientDescentRequest) -> GradientDescentResponse:
+    """
+    Walk gradient descent over a surface and return the contour and the trail.
+
+    Args:
+      request (GradientDescentRequest): The objective and the step settings.
+
+    Returns:
+      GradientDescentResponse: The surface and the path across it.
+    """
+    return GradientDescentResponse(
+      **gradient_descent(
+        request.expression,
+        request.start_x,
+        request.start_y,
+        request.learning_rate,
+        request.steps,
+        request.momentum,
+        request.x_min,
+        request.x_max,
+        request.y_min,
+        request.y_max,
+      )
+    )
+
+  @staticmethod
+  def decompose(request: DecomposeRequest) -> DecomposeResponse:
+    """
+    Split a series into trend, seasonal and residual parts.
+
+    Args:
+      request (DecomposeRequest): The observations and the seasonal period.
+
+    Returns:
+      DecomposeResponse: The three components.
+    """
+    return DecomposeResponse(
+      **decompose(request.values, request.period, request.model, request.labels)
+    )
+
+  @staticmethod
+  def autocorrelation(request: AutocorrelationRequest) -> AutocorrelationResponse:
+    """
+    Compute the autocorrelation and partial autocorrelation of a series.
+
+    Args:
+      request (AutocorrelationRequest): The observations and the lag budget.
+
+    Returns:
+      AutocorrelationResponse: Both sequences and the significance band.
+    """
+    return AutocorrelationResponse(
+      **autocorrelation(request.values, request.max_lag, request.confidence)
+    )
+
+  @staticmethod
+  def ab_test(request: AbTestRequest) -> AbTestResponse:
+    """
+    Compare two conversion rates and return the verdict with both posteriors.
+
+    Args:
+      request (AbTestRequest): The counts from both arms.
+
+    Returns:
+      AbTestResponse: The test result and the belief curves.
+    """
+    return AbTestResponse(
+      **ab_test(
+        request.visitors_a,
+        request.conversions_a,
+        request.visitors_b,
+        request.conversions_b,
+        request.confidence,
+        request.label_a,
+        request.label_b,
+      )
+    )
+
+  @staticmethod
+  def clustering(request: ClusteringRequest) -> ClusteringResponse:
+    """
+    Fit k-means and return every pass so the panel can replay the fit.
+
+    Args:
+      request (ClusteringRequest): The points and the cluster count.
+
+    Returns:
+      ClusteringResponse: The history and the final assignment.
+    """
+    return ClusteringResponse(
+      **kmeans(request.points, request.clusters, request.iterations, request.seed)
+    )
+
+  @staticmethod
+  def bivariate_normal(request: BivariateNormalRequest) -> BivariateNormalResponse:
+    """
+    Describe a bivariate normal with its density, ellipses and marginals.
+
+    Args:
+      request (BivariateNormalRequest): The means, spreads and correlation.
+
+    Returns:
+      BivariateNormalResponse: Everything the panel draws.
+    """
+    return BivariateNormalResponse(
+      **bivariate_normal(
+        request.mean_x,
+        request.mean_y,
+        request.std_x,
+        request.std_y,
+        request.correlation,
+        request.samples,
+        request.conditional_x,
+        request.seed,
+      )
+    )
+
+  @staticmethod
+  def b_tree(request: BTreeRequest) -> BTreeResponse:
+    """
+    Insert keys into a B-tree and return its nodes laid out for drawing.
+
+    Args:
+      request (BTreeRequest): The keys, the degree and a key to look up.
+
+    Returns:
+      BTreeResponse: The nodes, the splits and the search path.
+    """
+    return BTreeResponse(**b_tree(request.keys, request.degree, request.search_for))
+
+  @staticmethod
+  def bloom_filter(request: BloomFilterRequest) -> BloomFilterResponse:
+    """
+    Fill a Bloom filter and test it.
+
+    Args:
+      request (BloomFilterRequest): The items, queries and filter size.
+
+    Returns:
+      BloomFilterResponse: The bit array and the query verdicts.
+    """
+    return BloomFilterResponse(
+      **bloom_filter(
+        [str(value) for value in request.items],
+        [str(value) for value in request.queries],
+        request.bits,
+        request.hashes,
+      )
+    )
+
+  @staticmethod
+  def quadtree(request: QuadtreeRequest) -> QuadtreeResponse:
+    """
+    Insert points into a quadtree and return every cell.
+
+    Args:
+      request (QuadtreeRequest): The points, the capacity and a query box.
+
+    Returns:
+      QuadtreeResponse: The cells and the range query result.
+    """
+    return QuadtreeResponse(
+      **quadtree(request.points, request.capacity, request.query)
+    )
+
+  @staticmethod
+  def skip_list(request: SkipListRequest) -> SkipListResponse:
+    """
+    Build a skip list and trace a search through its lanes.
+
+    Args:
+      request (SkipListRequest): The keys and the search target.
+
+    Returns:
+      SkipListResponse: The towers, the lanes and the trace.
+    """
+    return SkipListResponse(
+      **skip_list(
+        request.keys,
+        request.probability,
+        request.max_level,
+        request.search_for,
+        request.seed,
+      )
+    )
+
+  @staticmethod
+  def lru_cache(request: LruCacheRequest) -> LruCacheResponse:
+    """
+    Replay a read sequence through an LRU cache.
+
+    Args:
+      request (LruCacheRequest): The capacity and the accesses.
+
+    Returns:
+      LruCacheResponse: Every step and the hit statistics.
+    """
+    return LruCacheResponse(
+      **lru_cache(request.capacity, [str(value) for value in request.accesses])
+    )
+
+  @staticmethod
+  def open_addressing(request: OpenAddressingRequest) -> OpenAddressingResponse:
+    """
+    Fill a hash table with open addressing and count the probes.
+
+    Args:
+      request (OpenAddressingRequest): The keys, the size and the probe rule.
+
+    Returns:
+      OpenAddressingResponse: The table and every probe trail.
+    """
+    return OpenAddressingResponse(
+      **open_addressing(
+        [int(value) for value in request.keys],
+        request.size,
+        request.probe,
+        [int(value) for value in request.lookups],
+      )
+    )
+
+  @staticmethod
+  def waterfall(request: WaterfallRequest) -> WaterfallResponse:
+    """
+    Turn contributions into floating bars with a running total.
+
+    Args:
+      request (WaterfallRequest): The steps and where the total starts.
+
+    Returns:
+      WaterfallResponse: Every bar with its base and top.
+    """
+    return WaterfallResponse(
+      **waterfall(
+        request.labels,
+        request.values,
+        request.totals,
+        request.start_label,
+        request.start_value,
+      )
+    )
+
+  @staticmethod
+  def chord_diagram(request: ChordRequest) -> ChordResponse:
+    """
+    Lay out a chord diagram as arcs with ribbons between them.
+
+    Args:
+      request (ChordRequest): The groups and the flow matrix.
+
+    Returns:
+      ChordResponse: The arcs and the ribbons.
+    """
+    return ChordResponse(
+      **chord_layout(request.names, request.matrix, request.padding, request.sort_groups)
+    )
+
+  @staticmethod
+  def parallel_coordinates(
+    request: ParallelCoordinatesRequest,
+  ) -> ParallelCoordinatesResponse:
+    """
+    Scale a table onto one axis per column.
+
+    Args:
+      request (ParallelCoordinatesRequest): The axes and the rows.
+
+    Returns:
+      ParallelCoordinatesResponse: The axes and the scaled records.
+    """
+    return ParallelCoordinatesResponse(
+      **parallel_coordinates(
+        request.axes,
+        request.rows,
+        request.labels,
+        request.color_by,
+        request.invert,
+      )
+    )
+
+  @staticmethod
+  def calendar_heatmap(request: CalendarHeatmapRequest) -> CalendarHeatmapResponse:
+    """
+    Place dated values on a week by weekday grid.
+
+    Args:
+      request (CalendarHeatmapRequest): The dates and their values.
+
+    Returns:
+      CalendarHeatmapResponse: The placed cells and the colour breaks.
+    """
+    return CalendarHeatmapResponse(
+      **calendar_heatmap(
+        request.dates,
+        request.values,
+        request.week_start,
+        request.scheme,
+        request.bins,
+      )
+    )
+
+  @staticmethod
+  def choropleth(request: ChoroplethRequest) -> ChoroplethResponse:
+    """
+    Classify a value per region for a map.
+
+    Args:
+      request (ChoroplethRequest): The regions, values and class scheme.
+
+    Returns:
+      ChoroplethResponse: Each region with its class and the legend breaks.
+    """
+    return ChoroplethResponse(
+      **choropleth(
+        request.regions, request.values, request.scheme, request.bins, request.atlas
+      )
+    )
+
+  @staticmethod
+  def topological_sort(request: TopologicalRequest) -> TopologicalResponse:
+    """
+    Order a directed graph with Kahn's algorithm, step by step.
+
+    Args:
+      request (TopologicalRequest): The edges and any isolated vertices.
+
+    Returns:
+      TopologicalResponse: The order, every removal and any cycle found.
+    """
+    edges = [(edge.source, edge.target) for edge in request.edges]
+
+    return TopologicalResponse(**topological_steps(edges, request.nodes))
+
+  @staticmethod
+  def survival(request: SurvivalRequest) -> SurvivalResponse:
+    """
+    Estimate survival over time with Kaplan-Meier.
+
+    Args:
+      request (SurvivalRequest): The times, event flags and any groups.
+
+    Returns:
+      SurvivalResponse: One curve per group and the log rank comparison.
+    """
+    return SurvivalResponse(
+      **kaplan_meier(request.times, request.events, request.groups, request.confidence)
+    )
+
+  @staticmethod
+  def control_chart(request: ControlChartRequest) -> ControlChartResponse:
+    """
+    Build an individuals control chart with its limits and violations.
+
+    Args:
+      request (ControlChartRequest): The measurements in order.
+
+    Returns:
+      ControlChartResponse: The chart, its limits and every rule broken.
+    """
+    return ControlChartResponse(
+      **control_chart(request.values, request.labels, request.target)
+    )
+
+  @staticmethod
+  def diagnostics(request: DiagnosticsRequest) -> DiagnosticsResponse:
+    """
+    Fit a line and return the four plots that test whether it holds.
+
+    Args:
+      request (DiagnosticsRequest): The predictor and the response.
+
+    Returns:
+      DiagnosticsResponse: The fit and its diagnostic series.
+    """
+    return DiagnosticsResponse(**regression_diagnostics(request.x, request.y))
+
+  @staticmethod
+  def candlestick(request: CandlestickRequest) -> CandlestickResponse:
+    """
+    Shape price bars with their moving averages.
+
+    Args:
+      request (CandlestickRequest): The open, high, low and close series.
+
+    Returns:
+      CandlestickResponse: The bars, the averages and the summary.
+    """
+    return CandlestickResponse(
+      **candlestick(
+        request.labels,
+        request.opens,
+        request.highs,
+        request.lows,
+        request.closes,
+        request.volumes,
+        request.averages,
+      )
+    )
+
+  @staticmethod
+  def funnel(request: FunnelRequest) -> FunnelResponse:
+    """
+    Turn stage counts into a funnel with its drop off.
+
+    Args:
+      request (FunnelRequest): The stage names and counts.
+
+    Returns:
+      FunnelResponse: Each stage with both conversion rates.
+    """
+    return FunnelResponse(**funnel(request.labels, request.counts))
+
+  @staticmethod
+  def sunburst(request: SunburstRequest) -> SunburstResponse:
+    """
+    Lay a hierarchy out as nested rings.
+
+    Args:
+      request (SunburstRequest): The roots of the hierarchy.
+
+    Returns:
+      SunburstResponse: Every slice with its ring and angles.
+    """
+    return SunburstResponse(**sunburst(request.items))
+
+  @staticmethod
+  def avl(request: AvlRequest) -> AvlResponse:
+    """
+    Insert keys into an AVL tree, recording every rotation.
+
+    Args:
+      request (AvlRequest): The keys to insert in order.
+
+    Returns:
+      AvlResponse: Every snapshot and the rotation log.
+    """
+    return AvlResponse(**avl_tree(request.keys))

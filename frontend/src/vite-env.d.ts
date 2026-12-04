@@ -13,6 +13,7 @@ interface ImportMetaEnv {
   readonly VITE_MIN_CANVAS_WIDTH: string
   readonly VITE_THINKING_NOTICE_SECONDS: string
   readonly VITE_DEFAULT_THEME: string
+  readonly VITE_MIN_PASSWORD_LENGTH: string
   readonly VITE_SPEECH_LANGUAGE: string
   readonly VITE_BOUND_GRAB_RADIUS: string
   readonly VITE_SURFACE_RESOLUTION: string

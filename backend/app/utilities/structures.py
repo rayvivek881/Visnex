@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -68,6 +68,7 @@ class CreateChatRequest(BaseModel):
 class SignupRequest(BaseModel):
   email: str
   password: str
+  confirm_password: Optional[str] = None
   display_name: Optional[str] = None
 
 
@@ -85,7 +86,16 @@ class UserProfile(BaseModel):
 
 class AuthResponse(BaseModel):
   token: str
+  refresh_token: str
   user: UserProfile
+
+
+class RefreshRequest(BaseModel):
+  refresh_token: str
+
+
+class LogoutResponse(BaseModel):
+  signed_out: bool
 
 
 class SendMessageRequest(BaseModel):
@@ -952,3 +962,927 @@ class MstResponse(BaseModel):
   frames: List[MstFrame] = []
   chosen: List[MstEdge] = []
   total_weight: float = 0.0
+
+
+class FractalRequest(BaseModel):
+  kind: str = "mandelbrot"
+  center_x: float = -0.5
+  center_y: float = 0.0
+  span: float = 3.0
+  max_iterations: int = 220
+  resolution: int = 420
+  parameter_real: float = -0.70176
+  parameter_imaginary: float = 0.3842
+
+
+class FractalResponse(BaseModel):
+  kind: str
+  center_x: float
+  center_y: float
+  span: float
+  x_min: float
+  x_max: float
+  y_min: float
+  y_max: float
+  resolution: int
+  max_iterations: int
+  parameter_real: float
+  parameter_imaginary: float
+  interior_fraction: float
+  escape: str
+
+
+class BifurcationRequest(BaseModel):
+  kind: str = "logistic"
+  parameter_min: float = 2.4
+  parameter_max: float = 4.0
+  columns: int = 520
+  rows: int = 420
+  transient: int = 400
+  samples: int = 160
+  highlight: Optional[float] = None
+
+
+class BifurcationResponse(BaseModel):
+  kind: str
+  parameter_min: float
+  parameter_max: float
+  value_min: float
+  value_max: float
+  columns: int
+  rows: int
+  transient: int
+  samples: int
+  density: str
+  highlight: Optional[float] = None
+  orbit: List[float] = []
+
+
+class PhasePortraitRequest(BaseModel):
+  u_expression: str = Field(max_length=EngineConfig.EXPRESSION_MAX_LENGTH)
+  v_expression: str = Field(max_length=EngineConfig.EXPRESSION_MAX_LENGTH)
+  x_min: float = -4
+  x_max: float = 4
+  y_min: float = -4
+  y_max: float = 4
+  density: int = 17
+  trajectories: int = 10
+  duration: float = 12.0
+
+
+class FixedPoint(BaseModel):
+  x: float
+  y: float
+  kind: str
+  jacobian: List[List[float]] = []
+
+
+class PhasePortraitResponse(BaseModel):
+  u_expression: str
+  v_expression: str
+  x_min: float
+  x_max: float
+  y_min: float
+  y_max: float
+  arrows: List[Dict[str, float]] = []
+  max_magnitude: float = 0.0
+  contour_x: List[float] = []
+  contour_y: List[float] = []
+  u_field: List[List[Optional[float]]] = []
+  v_field: List[List[Optional[float]]] = []
+  fixed_points: List[FixedPoint] = []
+  trajectories: List[List[List[float]]] = []
+
+
+class GradientDescentRequest(BaseModel):
+  expression: str = Field(max_length=EngineConfig.EXPRESSION_MAX_LENGTH)
+  start_x: float = 3.0
+  start_y: float = 2.0
+  learning_rate: float = 0.1
+  steps: int = 40
+  momentum: float = 0.0
+  x_min: Optional[float] = None
+  x_max: Optional[float] = None
+  y_min: Optional[float] = None
+  y_max: Optional[float] = None
+
+
+class GradientStep(BaseModel):
+  step: int
+  x: float
+  y: float
+  value: Optional[float] = None
+  gradient_x: float
+  gradient_y: float
+  gradient_norm: float
+
+
+class GradientDescentResponse(BaseModel):
+  expression: str
+  gradient_x: str
+  gradient_y: str
+  learning_rate: float
+  momentum: float
+  steps: int
+  converged: bool
+  x_min: float
+  x_max: float
+  y_min: float
+  y_max: float
+  surface_x: List[float] = []
+  surface_y: List[float] = []
+  surface: List[List[Optional[float]]] = []
+  surface_min: float
+  surface_max: float
+  path: List[GradientStep] = []
+  final_value: Optional[float] = None
+
+
+class DecomposeRequest(BaseModel):
+  values: List[float] = Field(min_length=4)
+  period: int = 12
+  model: str = "additive"
+  labels: Optional[List[str]] = None
+
+
+class DecomposeResponse(BaseModel):
+  model: str
+  period: int
+  labels: Optional[List[str]] = None
+  observed: List[float] = []
+  trend: List[Optional[float]] = []
+  seasonal: List[float] = []
+  residual: List[Optional[float]] = []
+  seasonal_figure: List[float] = []
+  residual_std: float = 0.0
+  fit_strength: float = 0.0
+
+
+class AutocorrelationRequest(BaseModel):
+  values: List[float] = Field(min_length=4)
+  max_lag: Optional[int] = None
+  confidence: float = 0.95
+
+
+class AutocorrelationResponse(BaseModel):
+  count: int
+  max_lag: int
+  confidence: float
+  band: float
+  acf: List[float] = []
+  pacf: List[float] = []
+  significant_lags: List[int] = []
+  mean: float
+  std: float
+
+
+class AbTestRequest(BaseModel):
+  visitors_a: int
+  conversions_a: int
+  visitors_b: int
+  conversions_b: int
+  confidence: float = 0.95
+  label_a: str = "A"
+  label_b: str = "B"
+
+
+class AbTestResponse(BaseModel):
+  label_a: str
+  label_b: str
+  visitors_a: int
+  visitors_b: int
+  conversions_a: int
+  conversions_b: int
+  rate_a: float
+  rate_b: float
+  difference: float
+  relative_lift: Optional[float] = None
+  pooled_rate: float
+  standard_error: float
+  statistic: float
+  p_value: float
+  confidence: float
+  interval: List[float] = []
+  significant: bool
+  probability_b_better: float
+  grid: List[float] = []
+  density_a: List[float] = []
+  density_b: List[float] = []
+  interval_a: List[float] = []
+  interval_b: List[float] = []
+
+
+class ClusteringRequest(BaseModel):
+  points: List[List[float]] = Field(min_length=2)
+  clusters: int = 3
+  iterations: int = 30
+  seed: Optional[int] = None
+
+
+class ClusterPass(BaseModel):
+  step: int
+  centroids: List[List[float]] = []
+  labels: List[int] = []
+  inertia: float
+
+
+class ClusteringResponse(BaseModel):
+  points: List[List[float]] = []
+  clusters: int
+  converged: bool
+  passes: int
+  history: List[ClusterPass] = []
+  centroids: List[List[float]] = []
+  labels: List[int] = []
+  sizes: List[int] = []
+  inertia: float
+  silhouette: float
+  x_min: float
+  x_max: float
+  y_min: float
+  y_max: float
+
+
+class BivariateNormalRequest(BaseModel):
+  mean_x: float = 0.0
+  mean_y: float = 0.0
+  std_x: float = 1.0
+  std_y: float = 1.0
+  correlation: float = 0.0
+  samples: int = 400
+  conditional_x: Optional[float] = None
+  seed: Optional[int] = None
+
+
+class SigmaEllipse(BaseModel):
+  sigma: float
+  mass: float
+  points: List[List[float]] = []
+
+
+class ConditionalSlice(BaseModel):
+  x: float
+  mean: float
+  std: float
+  density: List[float] = []
+
+
+class BivariateNormalResponse(BaseModel):
+  mean_x: float
+  mean_y: float
+  std_x: float
+  std_y: float
+  correlation: float
+  covariance: List[List[float]] = []
+  angle: float
+  major: float
+  minor: float
+  x_min: float
+  x_max: float
+  y_min: float
+  y_max: float
+  grid_x: List[float] = []
+  grid_y: List[float] = []
+  density: List[List[float]] = []
+  peak_density: float
+  ellipses: List[SigmaEllipse] = []
+  samples: List[List[float]] = []
+  marginal_x: List[float] = []
+  marginal_y: List[float] = []
+  regression_slope: float
+  conditional: Optional[ConditionalSlice] = None
+
+
+class BTreeRequest(BaseModel):
+  keys: List[float] = Field(min_length=1)
+  degree: int = 2
+  search_for: Optional[float] = None
+
+
+class BTreeNode(BaseModel):
+  node_id: int
+  keys: List[float] = []
+  children: List[int] = []
+  leaf: bool
+  depth: int
+  parent_id: Optional[int] = None
+  slot: int = 0
+
+
+class BTreeResponse(BaseModel):
+  degree: int
+  max_keys: int
+  root_id: int
+  nodes: List[BTreeNode] = []
+  height: int
+  node_count: int
+  key_count: int
+  sorted_keys: List[float] = []
+  balanced: bool
+  events: List[Dict[str, Any]] = []
+  search_for: Optional[float] = None
+  search_path: List[int] = []
+  found: bool = False
+
+
+class BloomFilterRequest(BaseModel):
+  items: List[Union[str, int, float]] = Field(min_length=1)
+  queries: List[Union[str, int, float]] = []
+  bits: int = 64
+  hashes: int = 3
+
+
+class BloomEntry(BaseModel):
+  item: str
+  positions: List[int] = []
+  already_set: int = 0
+
+
+class BloomQuery(BaseModel):
+  item: str
+  positions: List[int] = []
+  probably_present: bool
+  truly_present: bool
+  false_positive: bool
+
+
+class BloomFilterResponse(BaseModel):
+  bits: int
+  hashes: int
+  items: List[BloomEntry] = []
+  array: List[int] = []
+  filled: int
+  fill_ratio: float
+  item_count: int
+  queries: List[BloomQuery] = []
+  false_positives: int
+  predicted_error_rate: float
+  optimal_hashes: int
+  bits_per_item: float
+
+
+class QuadtreeRequest(BaseModel):
+  points: List[List[float]] = Field(min_length=1)
+  capacity: int = 4
+  query: Optional[List[float]] = None
+
+
+class QuadtreeCell(BaseModel):
+  cell_id: int
+  x: float
+  y: float
+  size: float
+  depth: int
+  parent_id: Optional[int] = None
+  quadrant: Optional[int] = None
+  indices: List[int] = []
+  leaf: bool
+  children: List[int] = []
+
+
+class QuadtreeBounds(BaseModel):
+  x: float
+  y: float
+  size: float
+
+
+class QuadtreeResponse(BaseModel):
+  points: List[List[float]] = []
+  capacity: int
+  cells: List[QuadtreeCell] = []
+  cell_count: int
+  leaf_count: int
+  depth: int
+  stored: int
+  query: Optional[List[float]] = None
+  visited: List[int] = []
+  matches: List[int] = []
+  bounds: QuadtreeBounds
+
+
+class SkipListRequest(BaseModel):
+  keys: List[float] = Field(min_length=1)
+  probability: float = 0.5
+  max_level: int = 5
+  search_for: Optional[float] = None
+  seed: Optional[int] = None
+
+
+class SkipTower(BaseModel):
+  key: float
+  height: int
+  rank: int
+
+
+class SkipStep(BaseModel):
+  level: int
+  rank: int
+  key: float
+  kind: str
+
+
+class SkipListResponse(BaseModel):
+  probability: float
+  max_level: int
+  levels_used: int
+  towers: List[SkipTower] = []
+  lanes: List[List[int]] = []
+  search_for: Optional[float] = None
+  search_trace: List[SkipStep] = []
+  comparisons: int
+  found: bool
+  expected_height: float
+
+
+class LruCacheRequest(BaseModel):
+  capacity: int = 3
+  accesses: List[Union[str, int, float]] = Field(min_length=1)
+
+
+class LruStep(BaseModel):
+  step: int
+  key: str
+  hit: bool
+  evicted: Optional[str] = None
+  cache: List[str] = []
+
+
+class LruCacheResponse(BaseModel):
+  capacity: int
+  accesses: List[str] = []
+  steps: List[LruStep] = []
+  cache: List[str] = []
+  hits: int
+  misses: int
+  evictions: int
+  hit_rate: float
+
+
+class OpenAddressingRequest(BaseModel):
+  keys: List[float] = Field(min_length=1)
+  size: int = 11
+  probe: str = "linear"
+  lookups: List[float] = []
+
+
+class ProbePlacement(BaseModel):
+  key: int
+  home: int
+  slot: Optional[int] = None
+  trail: List[int] = []
+  probes: int
+
+
+class ProbeLookup(BaseModel):
+  key: int
+  trail: List[int] = []
+  probes: int
+  outcome: str
+
+
+class OpenAddressingResponse(BaseModel):
+  size: int
+  probe: str
+  table: List[Optional[int]] = []
+  placements: List[ProbePlacement] = []
+  lookups: List[ProbeLookup] = []
+  load_factor: float
+  occupied: int
+  average_probes: float
+  worst_probes: int
+  longest_cluster: int
+  clusters: List[int] = []
+
+
+class WaterfallRequest(BaseModel):
+  labels: List[str] = Field(min_length=1)
+  values: List[float] = Field(min_length=1)
+  totals: Optional[List[int]] = None
+  start_label: Optional[str] = None
+  start_value: float = 0.0
+
+
+class WaterfallBar(BaseModel):
+  label: str
+  value: float
+  base: float
+  top: float
+  kind: str
+  running: float
+
+
+class WaterfallResponse(BaseModel):
+  bars: List[WaterfallBar] = []
+  start_value: float
+  total: float
+  net_change: float
+  total_increase: float
+  total_decrease: float
+  min: float
+  max: float
+
+
+class ChordRequest(BaseModel):
+  names: List[str] = Field(min_length=2)
+  matrix: List[List[float]]
+  padding: float = 0.025
+  sort_groups: bool = False
+
+
+class ChordArc(BaseModel):
+  source: int
+  target: int
+  start_angle: float
+  end_angle: float
+  value: float
+
+
+class ChordGroup(BaseModel):
+  index: int
+  name: str
+  start_angle: float
+  end_angle: float
+  outgoing: float
+  incoming: float
+  self_flow: float
+
+
+class ChordRibbon(BaseModel):
+  source: int
+  target: int
+  source_arc: ChordArc
+  target_arc: ChordArc
+  forward: float
+  backward: float
+  value: float
+
+
+class ChordResponse(BaseModel):
+  names: List[str] = []
+  groups: List[ChordGroup] = []
+  ribbons: List[ChordRibbon] = []
+  total: float
+  padding: float
+  balanced: bool
+
+
+class ParallelCoordinatesRequest(BaseModel):
+  axes: List[str] = Field(min_length=2)
+  rows: List[List[float]] = Field(min_length=1)
+  labels: Optional[List[str]] = None
+  color_by: Optional[str] = None
+  invert: Optional[List[str]] = None
+
+
+class ParallelAxis(BaseModel):
+  name: str
+  min: float
+  max: float
+  mean: float
+  median: float
+  inverted: bool
+
+
+class ParallelRecord(BaseModel):
+  label: Optional[str] = None
+  values: List[float] = []
+  scaled: List[float] = []
+  color_value: Optional[float] = None
+
+
+class ParallelCoordinatesResponse(BaseModel):
+  axes: List[ParallelAxis] = []
+  records: List[ParallelRecord] = []
+  color_by: Optional[str] = None
+  neighbour_correlation: List[float] = []
+  row_count: int
+
+
+class CalendarHeatmapRequest(BaseModel):
+  dates: List[str] = Field(min_length=1)
+  values: List[float] = Field(min_length=1)
+  week_start: str = "sunday"
+  scheme: str = "quantile"
+  bins: int = 5
+
+
+class CalendarCell(BaseModel):
+  date: str
+  value: float
+  week: int
+  weekday: int
+  bin: int
+  month: int
+  day: int
+
+
+class CalendarMonth(BaseModel):
+  label: str
+  year: int
+  week: int
+
+
+class CalendarHeatmapResponse(BaseModel):
+  cells: List[CalendarCell] = []
+  weeks: int
+  week_start: str
+  months: List[CalendarMonth] = []
+  breaks: List[float] = []
+  scheme: str
+  start: str
+  end: str
+  total: float
+  best_day: str
+  min: float
+  max: float
+  mean: float
+
+
+class ChoroplethRequest(BaseModel):
+  regions: List[str] = Field(min_length=1)
+  values: List[float] = Field(min_length=1)
+  atlas: str = "world"
+  scheme: str = "quantile"
+  bins: int = 5
+
+
+class ChoroplethRegion(BaseModel):
+  region: str
+  value: float
+  bin: int
+
+
+class ChoroplethResponse(BaseModel):
+  atlas: str
+  scheme: str
+  regions: List[ChoroplethRegion] = []
+  breaks: List[float] = []
+  bin_counts: List[int] = []
+  min: float
+  max: float
+  mean: float
+  median: float
+  total: float
+  highest: List[ChoroplethRegion] = []
+  lowest: List[ChoroplethRegion] = []
+
+
+class TopologicalRequest(BaseModel):
+  edges: List[GraphEdge] = []
+  nodes: List[str] = []
+
+
+class TopologicalFrame(BaseModel):
+  removed: Optional[str] = None
+  order: List[str] = []
+  ready: List[str] = []
+  indegree: Dict[str, int] = {}
+  relaxed: List[str] = []
+  note: str = ""
+
+
+class TopologicalEdge(BaseModel):
+  source: str
+  target: str
+
+
+class TopologicalResponse(BaseModel):
+  nodes: List[str] = []
+  edges: List[TopologicalEdge] = []
+  order: List[str] = []
+  frames: List[TopologicalFrame] = []
+  indegree: Dict[str, int] = {}
+  acyclic: bool = True
+  cycle: List[str] = []
+  levels: Dict[str, int] = {}
+
+
+class SurvivalRequest(BaseModel):
+  times: List[float] = Field(min_length=1)
+  events: List[int] = Field(min_length=1)
+  groups: Optional[List[str]] = None
+  confidence: float = 0.95
+
+
+class SurvivalPoint(BaseModel):
+  time: float
+  survival: float
+  at_risk: int
+  events: int
+  censored: int
+  lower: float
+  upper: float
+
+
+class SurvivalCurve(BaseModel):
+  name: str
+  points: List[SurvivalPoint] = []
+  censored: List[Dict[str, float]] = []
+  subjects: int
+  events: int
+  median: Optional[float] = None
+  final_survival: float
+
+
+class SurvivalResponse(BaseModel):
+  curves: List[SurvivalCurve] = []
+  confidence: float
+  max_time: float
+  subjects: int
+  events: int
+  censored: int
+  log_rank_statistic: Optional[float] = None
+  log_rank_p_value: Optional[float] = None
+
+
+class ControlChartRequest(BaseModel):
+  values: List[float] = Field(min_length=4)
+  labels: Optional[List[str]] = None
+  target: Optional[float] = None
+
+
+class ControlViolation(BaseModel):
+  index: int
+  rule: int
+  note: str
+
+
+class ControlChartResponse(BaseModel):
+  values: List[float] = []
+  labels: Optional[List[str]] = None
+  centre: float
+  upper: float
+  lower: float
+  sigma: float
+  average_moving_range: float
+  moving_range: List[float] = []
+  range_limit: float
+  zones: List[List[float]] = []
+  violations: List[ControlViolation] = []
+  flagged: List[int] = []
+  in_control: bool
+  target: Optional[float] = None
+  capability: Optional[float] = None
+
+
+class DiagnosticsRequest(BaseModel):
+  x: List[float] = Field(min_length=3)
+  y: List[float] = Field(min_length=3)
+
+
+class DiagnosticsResponse(BaseModel):
+  x: List[float] = []
+  y: List[float] = []
+  fitted: List[float] = []
+  residuals: List[float] = []
+  standardised: List[float] = []
+  leverage: List[float] = []
+  cooks: List[float] = []
+  root_standardised: List[float] = []
+  theoretical_quantiles: List[float] = []
+  sample_quantiles: List[float] = []
+  quantile_order: List[int] = []
+  slope: float
+  intercept: float
+  r_squared: float
+  p_value: float
+  residual_std: float
+  shapiro_p: Optional[float] = None
+  durbin_watson: Optional[float] = None
+  influential: List[int] = []
+  high_leverage: List[int] = []
+  cooks_threshold: float
+  leverage_threshold: float
+
+
+class CandlestickRequest(BaseModel):
+  labels: List[str] = []
+  opens: List[float] = Field(min_length=1)
+  highs: List[float] = Field(min_length=1)
+  lows: List[float] = Field(min_length=1)
+  closes: List[float] = Field(min_length=1)
+  volumes: Optional[List[float]] = None
+  averages: Optional[List[int]] = None
+
+
+class CandleBar(BaseModel):
+  label: str
+  open: float
+  high: float
+  low: float
+  close: float
+  volume: Optional[float] = None
+  direction: str
+  change: float
+  change_percent: float
+  range: float
+
+
+class MovingAverage(BaseModel):
+  window: int
+  values: List[Optional[float]] = []
+
+
+class CandlestickResponse(BaseModel):
+  bars: List[CandleBar] = []
+  averages: List[MovingAverage] = []
+  low: float
+  high: float
+  first_close: float
+  last_close: float
+  total_change: float
+  total_change_percent: float
+  up_bars: int
+  down_bars: int
+  volatility: float
+  max_volume: Optional[float] = None
+
+
+class FunnelRequest(BaseModel):
+  labels: List[str] = Field(min_length=2)
+  counts: List[float] = Field(min_length=2)
+
+
+class FunnelStage(BaseModel):
+  label: str
+  count: float
+  from_previous: float
+  from_top: float
+  dropped: float
+  drop_rate: float
+  width: float
+
+
+class FunnelResponse(BaseModel):
+  stages: List[FunnelStage] = []
+  top: float
+  bottom: float
+  overall_conversion: float
+  total_dropped: float
+  worst_step: Optional[str] = None
+  worst_drop_rate: float = 0.0
+
+
+class SunburstRequest(BaseModel):
+  items: List[Dict[str, Any]] = Field(min_length=1)
+
+
+class SunburstNode(BaseModel):
+  node_id: int
+  parent_id: Optional[int] = None
+  label: str
+  value: float
+  depth: int
+  start_angle: float
+  end_angle: float
+  share: float
+  leaf: bool
+
+
+class SunburstResponse(BaseModel):
+  nodes: List[SunburstNode] = []
+  total: float
+  depth: int
+  leaves: int
+  rings: int
+
+
+class AvlRequest(BaseModel):
+  keys: List[float] = Field(min_length=1)
+
+
+class AvlNode(BaseModel):
+  key: float
+  depth: int
+  parent: Optional[float] = None
+  side: str
+  height: int
+  balance: int
+
+
+class AvlRotation(BaseModel):
+  step: int
+  kind: str
+  pivot: float
+  key: float
+
+
+class AvlFrame(BaseModel):
+  step: int
+  inserted: float
+  nodes: List[AvlNode] = []
+  rotations: List[AvlRotation] = []
+  height: int
+  note: str = ""
+
+
+class AvlResponse(BaseModel):
+  keys: List[float] = []
+  frames: List[AvlFrame] = []
+  nodes: List[AvlNode] = []
+  height: int
+  node_count: int
+  rotations: List[AvlRotation] = []
+  rotation_count: int
+  sorted_keys: List[float] = []
+  balanced: bool

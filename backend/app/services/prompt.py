@@ -1,178 +1,157 @@
+import re
+
 from app.core.config import ChatConfig
 from app.utilities.constants import SCREEN_CATALOG
 
+SKIP_WORDS = {"a", "an", "and", "the", "of", "with", "chart", "diagram", "plot", "panel"}
+
 PARAMETER_SHAPES = """
-Parameter shapes. Use exactly these key names for each screen type.
+Parameter shapes. Use exactly these key names. Give only the keys listed.
 
 Mathematics
-  function_2d        {"expressions": ["sin(x)"], "x_min": -10, "x_max": 10}
-  parametric_polar   {"x_expression": "sin(3*t)", "y_expression": "sin(4*t)",
-                      "t_min": 0, "t_max": 6.283}
-                     polar instead: {"r_expression": "1 + cos(theta)",
-                      "t_min": 0, "t_max": 6.283}
-  implicit_curves    {"expression": "x**2 + y**2 - 9", "x_min": -6, "x_max": 6,
-                      "y_min": -6, "y_max": 6}
-  surface_3d         {"expression": "x**2 + y**2", "x_min": -5, "x_max": 5,
-                      "y_min": -5, "y_max": 5}
-  area_tangent       {"expression": "x**2", "x_min": -3, "x_max": 3,
-                      "area_from": 0, "area_to": 2, "tangent_at": 1}
-  inequality_regions {"expression": "x + y - 2", "comparison": "less",
-                      "x_min": -6, "x_max": 6, "y_min": -6, "y_max": 6}
-  conics             {"shape": "ellipse", "parameters": {"h": 0, "k": 0, "a": 3, "b": 2}}
-                     shape is circle, ellipse, hyperbola or parabola;
-                     circle uses r, parabola uses a
-  vectors_field      {"u_expression": "-y", "v_expression": "x",
-                      "x_min": -5, "x_max": 5, "y_min": -5, "y_max": 5}
-  matrix_transform   {"matrix": [[2, 1], [1, 2]]}
-  complex_plane      {"points": [{"re": 1, "im": 2, "label": "z"}],
-                      "x_min": -4, "x_max": 4, "y_min": -4, "y_max": 4}
-  contour_heatmap    {"expression": "sin(x)*cos(y)", "x_min": -6, "x_max": 6,
-                      "y_min": -6, "y_max": 6}
-  sequences_series   {"expression": "1/n**2", "start": 1, "count": 40}
-  taylor_series      {"expression": "sin(x)", "centre": 0, "max_degree": 8,
-                      "x_min": -8, "x_max": 8}
-  riemann_sums       {"expression": "x**2", "lower": 0, "upper": 2,
-                      "counts": [2, 4, 8, 16, 32, 64], "rule": "midpoint"}
-                     rule is left, right, midpoint or trapezoid
-  slope_field        {"expression": "y - x", "x_min": -5, "x_max": 5,
-                      "y_min": -5, "y_max": 5, "starts": [[0, 1], [0, -1]]}
-                     expression is dy/dx in x and y
-  newton_method      {"expression": "x**3 - 2*x - 5", "guess": 2,
-                      "x_min": -1, "x_max": 4}
-  fourier_series     {"expression": "sign(x)", "period": 6.283,
-                      "harmonics": 12}
-  linear_programming {"objective": [3, 5], "maximise": true,
-                      "constraints": [{"a": 1, "b": 0, "sign": "<=", "rhs": 4},
-                                      {"a": 3, "b": 2, "sign": "<=", "rhs": 18}]}
-  eigenvectors       {"matrix": [[2, 1], [1, 2]]}
-  geometry           {"shapes": [{"kind": "triangle",
-                      "points": [[0,0],[4,0],[0,3]], "label": "T"},
-                      {"kind": "circle", "centre": [2,2], "radius": 1.5}]}
+  function_2d        {"expressions":["sin(x)"],"x_min":-10,"x_max":10}
+  parametric_polar   {"x_expression":"sin(3*t)","y_expression":"sin(4*t)","t_min":0,"t_max":6.28}
+  parametric_polar   polar form: {"r_expression":"1+cos(theta)","t_min":0,"t_max":6.28}
+  implicit_curves    {"expression":"x**2+y**2-9","x_min":-6,"x_max":6,"y_min":-6,"y_max":6}
+  surface_3d         {"expression":"x**2+y**2","x_min":-5,"x_max":5,"y_min":-5,"y_max":5}
+  area_tangent       {"expression":"x**2","x_min":-3,"x_max":3,"area_from":0,"area_to":2,"tangent_at":1}
+  inequality_regions {"expression":"x+y-2","comparison":"less","x_min":-6,"x_max":6,"y_min":-6,"y_max":6}
+  conics             {"shape":"ellipse","parameters":{"h":0,"k":0,"a":3,"b":2}}
+  vectors_field      {"u_expression":"-y","v_expression":"x","x_min":-5,"x_max":5,"y_min":-5,"y_max":5}
+  matrix_transform   {"matrix":[[2,1],[1,2]]}
+  eigenvectors       {"matrix":[[2,1],[1,2]]}
+  complex_plane      {"points":[{"re":1,"im":2,"label":"z"}],"x_min":-4,"x_max":4,"y_min":-4,"y_max":4}
+  contour_heatmap    {"expression":"sin(x)*cos(y)","x_min":-6,"x_max":6,"y_min":-6,"y_max":6}
+  sequences_series   {"expression":"1/n**2","start":1,"count":40}
+  taylor_series      {"expression":"sin(x)","centre":0,"max_degree":8,"x_min":-8,"x_max":8}
+  riemann_sums       {"expression":"x**2","lower":0,"upper":2,"counts":[4,8,16,32],"rule":"midpoint"}
+  slope_field        {"expression":"y-x","x_min":-5,"x_max":5,"y_min":-5,"y_max":5,"starts":[[0,1]]}
+  newton_method      {"expression":"x**3-2*x-5","guess":2,"x_min":-1,"x_max":4}
+  fourier_series     {"expression":"sign(x)","period":6.28,"harmonics":12}
+  linear_programming {"objective":[3,5],"maximise":true,"constraints":[{"a":1,"b":0,"sign":"<=","rhs":4}]}
+  geometry           {"shapes":[{"kind":"triangle","points":[[0,0],[4,0],[0,3]],"label":"T"}]}
+  fractal            {"kind":"mandelbrot","center_x":-0.5,"center_y":0,"span":3,"max_iterations":200}
+  fractal            julia form: {"kind":"julia","parameter_real":-0.7,"parameter_imaginary":0.27,"span":3}
+  bifurcation        {"kind":"logistic","parameter_min":2.4,"parameter_max":4,"highlight":3.5}
+  phase_portrait     {"u_expression":"y","v_expression":"-x-0.3*y","x_min":-4,"x_max":4,"y_min":-4,"y_max":4}
+  gradient_descent   {"expression":"x**2+3*y**2","start_x":3,"start_y":2,"learning_rate":0.1,"steps":40}
 
 Probability and statistics
-  distributions      {"distribution": "poisson", "parameters": {"mu": 4},
-                      "lower": 2, "upper": 6}
-                     normal uses mean and std_dev, binomial uses n and p,
-                     uniform uses low and high, exponential uses rate,
-                     t and chi2 use df, beta uses alpha and beta,
-                     gamma uses shape and rate, geometric uses p
-  shaded_probability {"mean": 100, "std_dev": 15, "lower": 85, "upper": 120}
-  histogram_charts   one screen, five chart kinds. Set chart and give only the
-                     keys that kind needs.
-                     histogram {"chart": "histogram",
-                       "values": [2, 4, 4, 5, 7, 9], "bins": 10}
-                     box       {"chart": "box", "values": [2, 4, 4, 5, 7, 9]}
-                     bar       {"chart": "bar", "labels": ["Jan", "Feb"],
-                       "amounts": [1240, 1385]}
-                     pie       {"chart": "pie", "labels": ["Chrome", "Safari"],
-                       "amounts": [64, 19]}
-                     scatter   {"chart": "scatter", "x": [1, 2, 3],
-                       "y": [2.1, 3.9, 6.2]}
-                     A bar or pie chart needs labels with amounts, never a
-                     plain list of values. A histogram bins raw numbers and
-                     has no categories.
-  regression         {"x": [1, 2, 3], "y": [2.1, 3.9, 6.2]}
-  probability_tree   {"branches": [{"label": "rain", "probability": 0.3,
-                      "children": [{"label": "late", "probability": 0.6},
-                                   {"label": "on time", "probability": 0.4}]}]}
-  venn               {"labels": ["A", "B"],
-                      "sets": {"only_a": 12, "both": 5, "only_b": 8, "neither": 3}}
-  dice_grid          {"faces": 6, "highlight_sum": 7}
-  markov_chain       {"states": ["S", "R"], "matrix": [[0.9, 0.1], [0.5, 0.5]]}
-  random_walk        {"steps": 500, "dimensions": 2, "seed": 7}
-  binomial_vs_normal {"n": 40, "p": 0.3, "lower": 10, "upper": 15}
-  central_limit      {"population": "dice", "sample_sizes": [1, 2, 5, 30, 100]}
-                     population is uniform, exponential, dice, bernoulli,
-                     normal or skewed
-  hypothesis_test    {"test": "t", "statistic": 2.31, "df": 24,
-                      "tail": "two", "alpha": 0.05}
-                     test is z, t or chi2; tail is two, left or right
-  confidence_intervals {"mean": 100, "std_dev": 15, "sample_size": 30,
-                      "confidence": 0.95, "runs": 100}
-  bayes_update       {"prior_alpha": 1, "prior_beta": 1,
-                      "successes": 7, "failures": 3}
-  law_of_large_numbers {"population": "dice", "trials": 3000}
-  monte_carlo        {"samples": 4000}
-  conditional_probability {"rows": ["smoker", "non smoker"],
-                      "columns": ["cancer", "healthy"],
-                      "counts": [[60, 40], [20, 180]]}
-  joint_distribution {"x": [1, 2, 3], "y": [2.1, 3.9, 6.2]}
-  poisson_process    {"rate": 3, "duration": 20}
-  ecdf               {"values": [2, 4, 4, 5, 7], "compare": "normal"}
-  qq_plot            {"values": [2, 4, 4, 5, 7], "distribution": "normal"}
-  violin             {"groups": [{"label": "A", "values": [2, 4, 5, 7]},
-                                 {"label": "B", "values": [3, 6, 6, 9]}]}
+  distributions      {"distribution":"poisson","parameters":{"mu":4},"lower":2,"upper":6}
+  shaded_probability {"mean":100,"std_dev":15,"lower":85,"upper":120}
+  histogram_charts   {"chart":"histogram","values":[2,4,4,5,7,9],"bins":10}
+  histogram_charts   {"chart":"box","values":[2,4,4,5,7,9]}
+  histogram_charts   {"chart":"bar","labels":["Jan","Feb"],"amounts":[1240,1385]}
+  histogram_charts   {"chart":"pie","labels":["Chrome","Safari"],"amounts":[64,19]}
+  histogram_charts   {"chart":"scatter","x":[1,2,3],"y":[2.1,3.9,6.2]}
+  regression         {"x":[1,2,3],"y":[2.1,3.9,6.2]}
+  joint_distribution {"x":[1,2,3],"y":[2.1,3.9,6.2]}
+  probability_tree   {"branches":[{"label":"rain","probability":0.3,"children":[{"label":"late","probability":0.6}]}]}
+  venn               {"labels":["A","B"],"sets":{"only_a":12,"both":5,"only_b":8,"neither":3}}
+  dice_grid          {"faces":6,"highlight_sum":7}
+  markov_chain       {"states":["S","R"],"matrix":[[0.9,0.1],[0.5,0.5]]}
+  random_walk        {"steps":500,"dimensions":2,"seed":7}
+  binomial_vs_normal {"n":40,"p":0.3,"lower":10,"upper":15}
+  central_limit      {"population":"dice","sample_sizes":[1,2,5,30,100]}
+  hypothesis_test    {"test":"t","statistic":2.31,"df":24,"tail":"two","alpha":0.05}
+  confidence_intervals {"mean":100,"std_dev":15,"sample_size":30,"confidence":0.95,"runs":100}
+  bayes_update       {"prior_alpha":1,"prior_beta":1,"successes":7,"failures":3}
+  law_of_large_numbers {"population":"dice","trials":3000}
+  monte_carlo        {"samples":4000}
+  conditional_probability {"rows":["smoker","non smoker"],"columns":["ill","well"],"counts":[[60,40],[20,180]]}
+  poisson_process    {"rate":3,"duration":20}
+  ecdf               {"values":[2,4,4,5,7],"compare":"normal"}
+  qq_plot            {"values":[2,4,4,5,7],"distribution":"normal"}
+  violin             {"groups":[{"label":"A","values":[2,4,5,7]},{"label":"B","values":[3,6,6,9]}]}
+  time_series_decompose {"values":[112,118,132,129],"period":12,"model":"additive","labels":["Jan","Feb"]}
+  acf_pacf           {"values":[112,118,132,129],"max_lag":20}
+  ab_test            {"visitors_a":1000,"conversions_a":100,"visitors_b":1000,"conversions_b":130}
+  clustering         {"points":[[1,2],[1.3,1.8],[8,8]],"clusters":3}
+  bivariate_normal   {"mean_x":0,"mean_y":0,"std_x":1,"std_y":2,"correlation":0.6,"conditional_x":1}
+  survival_curve     {"times":[6,6,7,10,13],"events":[1,0,1,1,0],"groups":["drug","drug","placebo","placebo","drug"]}
+  control_chart      {"values":[10.1,9.8,10.3,10.0,9.9],"labels":["1","2"],"target":10}
+  regression_diagnostics {"x":[1,2,3,4,5],"y":[2.1,3.9,6.2,7.8,10.1]}
 
 Data charts
-  line_series        {"labels": ["Jan", "Feb", "Mar"],
-                      "series": [{"label": "Online", "values": [1240, 1385, 1520]},
-                                 {"label": "Store", "values": [860, 910, 875]}]}
+  line_series        {"labels":["Jan","Feb"],"series":[{"label":"Online","values":[1240,1385]}]}
   area_stacked       same shape as line_series, drawn as stacked bands
-  grouped_bar        {"categories": ["Q1", "Q2"], "stacked": false,
-                      "series": [{"label": "Online", "values": [1240, 1385]}]}
-  matrix_heatmap     {"rows": ["cat", "dog"], "columns": ["cat", "dog"],
-                      "values": [[18, 2], [3, 21]], "diverging": false}
-                     use diverging true when values run negative to positive
-  sankey             {"flows": [{"source": "Coal", "target": "Power", "value": 40},
-                                {"source": "Power", "target": "Homes", "value": 25}]}
-  treemap            {"items": [{"label": "Chrome", "value": 64},
-                                {"label": "Safari", "value": 19}]}
-  radar              {"axes": ["speed", "power", "range"],
-                      "series": [{"label": "A", "values": [8, 6, 7]}], "max": 10}
-  gantt_timeline     {"unit": "days", "tasks": [
-                      {"label": "Design", "start": 0, "end": 5, "progress": 1},
-                      {"label": "Build", "start": 5, "end": 14,
-                       "depends_on": ["Design"]}]}
+  grouped_bar        {"categories":["Q1","Q2"],"stacked":false,"series":[{"label":"Online","values":[12,13]}]}
+  matrix_heatmap     {"rows":["cat","dog"],"columns":["cat","dog"],"values":[[18,2],[3,21]],"diverging":false}
+  sankey             {"flows":[{"source":"Coal","target":"Power","value":40}]}
+  treemap            {"items":[{"label":"Chrome","value":64},{"label":"Safari","value":19}]}
+  radar              {"axes":["speed","power"],"series":[{"label":"A","values":[8,6]}],"max":10}
+  gantt_timeline     {"unit":"days","tasks":[{"label":"Design","start":0,"end":5,"depends_on":[]}]}
+  waterfall          {"labels":["Sales","Refunds"],"values":[120,-30],"start_label":"Open","start_value":100}
+  chord_diagram      {"names":["A","B","C"],"matrix":[[0,10,5],[8,0,2],[3,6,0]]}
+  parallel_coordinates {"axes":["mpg","hp","weight"],"rows":[[21,110,2.6]],"labels":["Mazda"],"color_by":"mpg"}
+  calendar_heatmap   {"dates":["2026-01-01","2026-01-02"],"values":[5,2],"scheme":"quantile"}
+  choropleth_map     {"atlas":"india","regions":["Bihar","Kerala"],"values":[12,30],"scheme":"quantile"}
+  candlestick        {"labels":["Mon","Tue"],"opens":[100,102],"highs":[103,104],"lows":[99,100],"closes":[102,101],"averages":[5]}
+  funnel             {"labels":["Visits","Signups","Paid"],"counts":[10000,4200,390]}
+  sunburst           {"items":[{"label":"Asia","children":[{"label":"India","value":14}]},{"label":"Africa","value":10}]}
 
 Data structures and algorithms
-  graph              {"edges": [{"source": "S", "target": "A", "weight": 4}],
-                      "source": "S", "target": "T", "directed": true}
-                     leave weight out entirely when the graph is unweighted
-  tree_heap          {"values": [3, 5, 8, 10, 9], "kind": "min_heap"}
-                     values are in level order; kind is min_heap, max_heap or bst
-  dp_table           {"grid": [[0, 1], [1, 2]], "row_labels": ["0", "1"],
-                      "column_labels": ["0", "1"], "path": [[0,0],[1,1]]}
-  trie               {"words": ["car", "cat"], "prefix": "ca"}
-  segment_tree       {"values": [5, 2, 8, 1], "operation": "sum",
-                      "query_low": 1, "query_high": 2}
-                     operation is sum, min or max
-  fenwick_tree       {"values": [5, 2, 8, 1]}
-  union_find         {"size": 8, "unions": [[0, 1], [2, 3], [1, 3]]}
-  hash_chaining      {"buckets": 7, "keys": [15, 11, 27, 8]}
-  recursion_tree     {"root": {"label": "fib(5)", "result": 5, "children": [
-                      {"label": "fib(4)", "result": 3, "children": []},
-                      {"label": "fib(3)", "result": 2, "children": []}]}}
-                     expand the tree yourself, every call as a nested node
-  intervals          {"intervals": [{"start": 1, "end": 4, "label": "a"}],
-                      "merged": [{"start": 1, "end": 6}]}
-  window_pointers    {"values": [2, 1, 5, 1, 3],
-                      "steps": [{"left": 0, "right": 2, "note": "sum 8"}]}
-  bitmask            {"value": 42, "bits": 8, "labels": ["r", "w", "x"]}
-  algorithm_result   {"values": [5, 2, 8], "highlight": [1],
-                      "steps": [{"values": [5, 2, 8], "highlight": [0],
-                      "compare": [0, 1], "note": "compare"}]}
-  sorting_steps      {"values": [5, 2, 9, 1, 7], "algorithm": "quick"}
-                     algorithm is bubble, selection, insertion, merge or quick
-  graph_traversal    {"edges": [{"source": "A", "target": "B"}],
-                      "start": "A", "mode": "bfs", "directed": false}
-  linked_list        {"values": [3, 7, 11], "kind": "singly", "circular": false}
-                     kind is singly or doubly
-  stack_queue        {"kind": "stack", "values": [1, 2],
-                      "operations": [{"action": "push", "value": 3},
-                                     {"action": "pop"}]}
-  binary_search      {"values": [1, 3, 5, 7, 9, 11], "target": 11}
-  mst_steps          {"edges": [{"source": "A", "target": "B", "weight": 1}],
-                      "algorithm": "kruskal"}
-                     algorithm is kruskal or prim
-  huffman_tree       {"symbols": ["a", "b", "c"], "weights": [45, 13, 12]}
-  state_machine      {"states": ["q0", "q1"], "initial": "q0",
-                      "accepting": ["q1"],
-                      "transitions": [{"from": "q0", "to": "q1", "label": "a"}]}
+  graph              {"edges":[{"source":"S","target":"A","weight":4}],"source":"S","target":"T","directed":true}
+  tree_heap          {"values":[3,5,8,10,9],"kind":"min_heap"}
+  dp_table           {"grid":[[0,1],[1,2]],"row_labels":["0","1"],"column_labels":["0","1"],"path":[[0,0],[1,1]]}
+  trie               {"words":["car","cat"],"prefix":"ca"}
+  segment_tree       {"values":[5,2,8,1],"operation":"sum","query_low":1,"query_high":2}
+  fenwick_tree       {"values":[5,2,8,1]}
+  union_find         {"size":8,"unions":[[0,1],[2,3],[1,3]]}
+  hash_chaining      {"buckets":7,"keys":[15,11,27,8]}
+  recursion_tree     {"root":{"label":"fib(5)","result":5,"children":[{"label":"fib(4)","result":3,"children":[]}]}}
+  intervals          {"intervals":[{"start":1,"end":4,"label":"a"}],"merged":[{"start":1,"end":6}]}
+  window_pointers    {"values":[2,1,5,1,3],"steps":[{"left":0,"right":2,"note":"sum 8"}]}
+  bitmask            {"value":42,"bits":8,"labels":["r","w","x"]}
+  algorithm_result   {"values":[5,2,8],"highlight":[1],"steps":[{"values":[5,2,8],"highlight":[0],"note":"swap"}]}
+  sorting_steps      {"values":[5,2,9,1,7],"algorithm":"quick"}
+  graph_traversal    {"edges":[{"source":"A","target":"B"}],"start":"A","mode":"bfs","directed":false}
+  linked_list        {"values":[3,7,11],"kind":"singly","circular":false}
+  stack_queue        {"kind":"stack","values":[1,2],"operations":[{"action":"push","value":3},{"action":"pop"}]}
+  binary_search      {"values":[1,3,5,7,9,11],"target":11}
+  mst_steps          {"edges":[{"source":"A","target":"B","weight":1}],"algorithm":"kruskal"}
+  huffman_tree       {"symbols":["a","b","c"],"weights":[45,13,12]}
+  state_machine      {"states":["q0","q1"],"initial":"q0","accepting":["q1"],"transitions":[{"from":"q0","to":"q1","label":"a"}]}
+  b_tree             {"keys":[10,20,5,6,12,30,7,17],"degree":2,"search_for":12}
+  bloom_filter       {"items":["cat","dog"],"queries":["cat","fox"],"bits":64,"hashes":3}
+  quadtree           {"points":[[1,2],[3,4]],"capacity":4,"query":[0,0,2,2]}
+  skip_list          {"keys":[3,7,11,19,24],"probability":0.5,"search_for":19}
+  lru_cache          {"capacity":3,"accesses":["a","b","c","a","d"]}
+  open_addressing    {"keys":[10,22,31,4],"size":11,"probe":"linear","lookups":[31,99]}
+  topological_sort   {"edges":[{"source":"A","target":"C"},{"source":"C","target":"E"}],"nodes":[]}
+  avl_rotations      {"keys":[10,20,30,40,50,25]}
 
 Data
-  data_table         {"columns": ["Month", "Sales"],
-                      "rows": [["Jan", 1240], ["Feb", 1385]],
-                      "total_row": ["Total", 2625]}
+  data_table         {"columns":["Month","Sales"],"rows":[["Jan",1240]],"total_row":["Total",1240]}
+
+Choices for the fields that take a fixed word
+  distributions: normal mean std_dev; binomial n p; poisson mu; uniform low high;
+    exponential rate; t and chi2 df; beta alpha beta; gamma shape rate; geometric p
+  conics shape: circle (r), ellipse (a b), hyperbola (a b), parabola (a)
+  riemann_sums rule: left right midpoint trapezoid
+  central_limit and law_of_large_numbers population: uniform exponential dice bernoulli normal skewed
+  hypothesis_test test: z t chi2; tail: two left right
+  tree_heap kind: min_heap max_heap bst          segment_tree operation: sum min max
+  sorting_steps algorithm: bubble selection insertion merge quick
+  mst_steps algorithm: kruskal prim               graph_traversal mode: bfs dfs
+  linked_list kind: singly doubly                 stack_queue kind: stack queue
+  fractal kind: mandelbrot julia                  bifurcation kind: logistic sine tent cubic
+  time_series_decompose model: additive multiplicative
+  open_addressing probe: linear quadratic double
+  choropleth_map atlas: world india usa; regions are country or state names
+  calendar_heatmap, choropleth_map scheme: quantile equal jenks
+
+Things that are easy to get wrong
+  bar and pie need labels with amounts, never a plain list of values.
+  A histogram bins raw numbers and has no categories.
+  Leave weight out of graph edges entirely when the graph is unweighted.
+  Expand recursion_tree yourself, every call as a nested node.
+  time_series_decompose needs at least two full periods of values.
+  Use topological_sort for a dependency or build order, never sorting_steps:
+  sorting_steps sorts a list of numbers and cannot take vertex names.
+  survival_curve events: 1 when it happened, 0 when the subject was still
+  being followed when the study stopped.
+  A funnel can never grow, so each stage must be at most the one before it.
 """
 
 RULES = """
@@ -279,6 +258,30 @@ exactly what you write, so it must already be correct.
 """
 
 
+def _adds_meaning(name: str, title: str) -> bool:
+  """
+  Decide whether a catalogue title tells the model anything the name does not.
+
+  Listing "waterfall: Waterfall chart" costs tokens and teaches nothing, so
+  only titles that carry extra words reach the prompt.
+
+  Args:
+    name (str): The screen type value.
+    title (str): Its catalogue title.
+
+  Returns:
+    bool: True when the title is worth sending.
+  """
+  words = set(name.split("_"))
+  extra = [
+    word
+    for word in re.sub(r"[^a-z0-9]+", " ", title.lower()).split()
+    if word not in words and word not in SKIP_WORDS
+  ]
+
+  return bool(extra)
+
+
 def describe_viewport(width: int, height: int) -> str:
   """
   Describe the space the panels have to fit into.
@@ -329,6 +332,7 @@ def build_system_instruction(viewport_width: int = 0, viewport_height: int = 0) 
   catalogue = "\n".join(
     f"  {screen_type.value}: {title}"
     for screen_type, (title, _) in SCREEN_CATALOG.items()
+    if _adds_meaning(screen_type.value, title)
   )
 
   header = (
