@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: visnex_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PGSQL_USERNAME:-visnex}
+      POSTGRES_PASSWORD: ${PGSQL_PASSWORD:-visnex}
+      POSTGRES_DB: ${PGSQL_DBNAME:-visnex}
+    ports:
+      - "${PGSQL_PORT:-5432}:5432"
+    volumes:
+      - visnex_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGSQL_USERNAME:-visnex} -d ${PGSQL_DBNAME:-visnex}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: visnex_backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      PGSQL_HOST: db
+      PGSQL_PORT: 5432
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - /app/venv
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  frontend:
+    build: ./frontend
+    container_name: visnex_frontend
+    restart: unless-stopped
+    env_file:
+      - ./frontend/.env
+    depends_on:
+      - backend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm run dev
+
+volumes:
+  visnex_pgdata:
