@@ -1,3 +1,6 @@
+import ast
+import operator
+import re
 import signal
 from contextlib import contextmanager
 from typing import Tuple
@@ -6,8 +9,8 @@ import sympy as sp
 from sympy.parsing.sympy_parser import (
   convert_xor,
   implicit_multiplication_application,
-  parse_expr,
   standard_transformations,
+  stringify_expr,
 )
 
 from app.core.config import EngineConfig
@@ -43,20 +46,70 @@ ALLOWED_NAMES = {
   "I": sp.I,
 }
 
-FORBIDDEN_SEQUENCES = ("__", "import", "lambda", "exec", "eval", "open")
-
 TRANSFORMATIONS = standard_transformations + (
   convert_xor,
   implicit_multiplication_application,
 )
 
-GLOBAL_DICT = {
-  "__builtins__": {},
-  "Symbol": sp.Symbol,
+NUMBER_TYPES = {
   "Integer": sp.Integer,
   "Float": sp.Float,
   "Rational": sp.Rational,
 }
+
+DECIMAL_LITERAL = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+
+BINARY_OPERATORS = {
+  ast.Add: operator.add,
+  ast.Sub: operator.sub,
+  ast.Mult: operator.mul,
+  ast.Div: operator.truediv,
+  ast.FloorDiv: operator.floordiv,
+  ast.Mod: operator.mod,
+  ast.Pow: operator.pow,
+}
+
+
+def _math_expression(node: ast.expr, names: dict) -> sp.Expr:
+  """Build a scalar expression from the supported mathematical syntax."""
+  if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+    return sp.sympify(node.value)
+
+  if isinstance(node, ast.Name) and isinstance(names.get(node.id), sp.Expr):
+    return names[node.id]
+
+  if isinstance(node, ast.BinOp) and type(node.op) in BINARY_OPERATORS:
+    left = _math_expression(node.left, names)
+    right = _math_expression(node.right, names)
+    return BINARY_OPERATORS[type(node.op)](left, right)
+
+  if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+    value = _math_expression(node.operand, names)
+    return -value if isinstance(node.op, ast.USub) else value
+
+  if (
+    isinstance(node, ast.Call)
+    and isinstance(node.func, ast.Name)
+    and not node.keywords
+  ):
+    name = node.func.id
+    # SymPy's numeric transformation quotes decimals to preserve their precision.
+    if (
+      name == "Float"
+      and len(node.args) == 1
+      and isinstance(node.args[0], ast.Constant)
+    ):
+      value = node.args[0].value
+      if isinstance(value, str) and DECIMAL_LITERAL.fullmatch(value.replace("_", "")):
+        return sp.Float(value)
+
+    function = names.get(name, NUMBER_TYPES.get(name))
+    if callable(function):
+      return function(*(_math_expression(arg, names) for arg in node.args))
+
+  raise ExpressionError(
+    "Use numbers, supported functions and the variables for this plot"
+  )
 
 
 @contextmanager
@@ -143,33 +196,16 @@ def parse_expression(raw: str, variables: Tuple[str, ...] = ("x",)) -> sp.Expr:
       f"Expression exceeds {EngineConfig.EXPRESSION_MAX_LENGTH} characters"
     )
 
-  lowered = raw.lower()
-  for sequence in FORBIDDEN_SEQUENCES:
-    if sequence in lowered:
-      raise ExpressionError("Expression contains a disallowed sequence")
-
   local_dict = dict(ALLOWED_NAMES)
   for name in variables:
     local_dict[name] = sp.Symbol(name, real=True)
 
   try:
     with _time_limit(EngineConfig.EXPRESSION_TIMEOUT_SECONDS):
-      expression = parse_expr(
-        raw,
-        local_dict=local_dict,
-        global_dict=dict(GLOBAL_DICT),
-        transformations=TRANSFORMATIONS,
-        evaluate=True,
-      )
+      source = stringify_expr(raw, local_dict, NUMBER_TYPES, TRANSFORMATIONS)
+      tree = ast.parse(source.strip(), mode="eval")
+      return _math_expression(tree.body, local_dict)
   except ExpressionError:
     raise
   except Exception as error:
-    raise ExpressionError(f"Could not parse expression: {error}")
-
-  allowed_symbols = {sp.Symbol(name, real=True) for name in variables}
-  unexpected = expression.free_symbols - allowed_symbols
-  if unexpected:
-    names = ", ".join(sorted(str(symbol) for symbol in unexpected))
-    raise ExpressionError(f"Unknown symbol or symbols: {names}")
-
-  return expression
+    raise ExpressionError(f"Could not parse expression: {error}") from error

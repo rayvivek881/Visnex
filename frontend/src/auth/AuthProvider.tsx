@@ -7,13 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react'
-import {
-  get,
-  getRefreshToken,
-  onSessionExpired,
-  post,
-  setTokens,
-} from '@/api/client'
+import { get, getRefreshToken, onSessionExpired, post, setTokens } from '@/api/client'
 import { AuthResponse, UserProfile } from '@/types/api'
 
 interface AuthValue {
@@ -42,7 +36,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active) setUser(profile)
       })
       .catch(() => {
-        setTokens(null, null)
         if (active) setUser(null)
       })
       .finally(() => {

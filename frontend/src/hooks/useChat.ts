@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CancelledError, get, post, put, remove } from '@/api/client'
 import { MessageRole } from '@/enums/turnStatus'
-import { ChatHistoryResponse, ChatMessage, ChatSummary, SendMessageResponse } from '@/types/api'
+import {
+  ChatHistoryResponse,
+  ChatMessage,
+  ChatSummary,
+  SendMessageResponse,
+} from '@/types/api'
 
 const CANVAS_ID = 'visnex-canvas'
 
@@ -32,8 +37,8 @@ export function useChat() {
   const refreshChats = useCallback(async () => {
     try {
       setChats(await get<ChatSummary[]>('/chats/'))
-    } catch {
-      setChats([])
+    } catch (caught) {
+      setError((caught as Error).message)
     }
   }, [])
 
@@ -95,14 +100,14 @@ export function useChat() {
         if (existing.length > 0) await selectChat(existing[0].chat_uuid)
         else await openChat()
       })
-      .catch(() => {
-        if (active) openChat()
+      .catch((caught) => {
+        if (active) setError((caught as Error).message)
       })
 
     return () => {
       active = false
     }
-  }, [])
+  }, [openChat, selectChat])
 
   const run = useCallback(
     async (
@@ -141,16 +146,12 @@ export function useChat() {
       } catch (caught) {
         if (openChatRef.current !== chatUuid) return
 
-        if (caught instanceof CancelledError) {
-          try {
-            const history = await get<ChatHistoryResponse>(`/chats/${chatUuid}`)
-            if (openChatRef.current === chatUuid) setMessages(history.messages)
-          } catch {
-            setMessages(rollback)
-          }
-        } else {
-          setMessages(rollback)
-          setError((caught as Error).message)
+        if (!(caught instanceof CancelledError)) setError((caught as Error).message)
+        try {
+          const history = await get<ChatHistoryResponse>(`/chats/${chatUuid}`)
+          if (openChatRef.current === chatUuid) setMessages(history.messages)
+        } catch {
+          if (openChatRef.current === chatUuid) setMessages(rollback)
         }
       } finally {
         abortRef.current = null
@@ -176,14 +177,18 @@ export function useChat() {
         created_at: null,
       }
 
-      const settled: ChatMessage[] = [...messages, optimistic]
-      setMessages(settled)
+      setMessages([...messages, optimistic])
 
       await run(
         chatUuid,
-        (signal) => post<SendMessageResponse>(`/chats/${chatUuid}/messages`, { content }, signal),
+        (signal) =>
+          post<SendMessageResponse>(
+            `/chats/${chatUuid}/messages`,
+            { content, ...measureCanvas() },
+            signal,
+          ),
         pendingUuid,
-        settled,
+        messages,
       )
     },
     [chat, busyChatUuid, messages, run],
@@ -209,7 +214,7 @@ export function useChat() {
             signal,
           ),
         messageUuid,
-        truncated,
+        messages,
       )
     },
     [chat, busyChatUuid, messages, run],

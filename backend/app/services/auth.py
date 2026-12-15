@@ -1,6 +1,9 @@
 from datetime import datetime
 
-from app.core.exceptions import AuthenticationError, ConflictError, InvalidInputError
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session as DatabaseSession
+
+from app.core.exceptions import AuthenticationError, ConflictError
 from app.core.security import (
   REFRESH,
   create_access_token,
@@ -18,7 +21,6 @@ from app.utilities.structures import AuthResponse, UserProfile
 
 
 class AuthService:
-
   @staticmethod
   def _profile(user: User) -> UserProfile:
     """
@@ -40,11 +42,12 @@ class AuthService:
     )
 
   @staticmethod
-  def _issue(user: User) -> AuthResponse:
+  def _issue(session: DatabaseSession, user: User) -> AuthResponse:
     """
     Issue a fresh pair of tokens and record the session behind the refresh one.
 
     Args:
+      session (DatabaseSession): The transaction creating or rotating the session.
       user (User): The account signing in.
 
     Returns:
@@ -53,21 +56,21 @@ class AuthService:
     token_id = new_uuid()
     refresh_token, expires = create_refresh_token(user.user_uuid, token_id)
 
-    with get_session() as session:
-      session.add(
-        Session(
-          token_id=token_id,
-          user_uuid=user.user_uuid,
-          expires_at=expires.replace(tzinfo=None),
-        )
+    session.add(
+      Session(
+        token_id=token_id,
+        user_uuid=user.user_uuid,
+        expires_at=expires.replace(tzinfo=None),
       )
-      session.commit()
+    )
 
-    return AuthResponse(
+    response = AuthResponse(
       token=create_access_token(user.user_uuid),
       refresh_token=refresh_token,
       user=AuthService._profile(user),
     )
+    session.commit()
+    return response
 
   @staticmethod
   def signup(email: str, password: str, display_name: str = None) -> AuthResponse:
@@ -88,28 +91,22 @@ class AuthService:
     password_hash = hash_password(password)
 
     with get_session() as session:
-      existing = (
-        session.query(User)
-        .filter(User.email == address, User.deleted_at.is_(None))
-        .first()
-      )
-      if existing is not None:
-        raise ConflictError("An account with this email already exists")
-
       user = User(
         user_uuid=new_uuid(),
         email=address,
         password_hash=password_hash,
-        display_name=(display_name or address.split("@")[0]),
+        display_name=display_name or address.split("@")[0],
       )
       session.add(user)
-      session.commit()
-      session.refresh(user)
-      detached = AuthService._profile(user)
+      try:
+        session.flush()
+      except IntegrityError:
+        session.rollback()
+        if session.query(User.id).filter(User.email == address).first():
+          raise ConflictError("An account with this email already exists")
+        raise
 
-    with get_session() as session:
-      stored = session.query(User).filter(User.user_uuid == detached.user_uuid).first()
-      return AuthService._issue(stored)
+      return AuthService._issue(session, user)
 
   @staticmethod
   def login(email: str, password: str) -> AuthResponse:
@@ -138,7 +135,7 @@ class AuthService:
       if user is None or not verify_password(password, user.password_hash):
         raise AuthenticationError("Email or password is incorrect")
 
-      return AuthService._issue(user)
+      return AuthService._issue(session, user)
 
   @staticmethod
   def refresh(refresh_token: str) -> AuthResponse:
@@ -158,17 +155,20 @@ class AuthService:
     token_id = claims.get("jti")
 
     with get_session() as session:
-      record = (
-        session.query(Session).filter(Session.token_id == token_id).first()
+      now = datetime.utcnow()
+      retired = (
+        session.query(Session)
+        .filter(
+          Session.token_id == token_id,
+          Session.user_uuid == claims["sub"],
+          Session.revoked_at.is_(None),
+          Session.expires_at > now,
+        )
+        .update({Session.revoked_at: now}, synchronize_session=False)
       )
 
-      if record is None or record.revoked_at is not None:
+      if not retired:
         raise AuthenticationError("Your session is no longer valid")
-      if record.expires_at < datetime.utcnow():
-        raise AuthenticationError("Your session has expired")
-
-      record.revoked_at = datetime.utcnow()
-      session.commit()
 
       user = (
         session.query(User)
@@ -179,7 +179,7 @@ class AuthService:
       if user is None:
         raise AuthenticationError("Your account is no longer available")
 
-      return AuthService._issue(user)
+      return AuthService._issue(session, user)
 
   @staticmethod
   def logout(refresh_token: str) -> bool:
